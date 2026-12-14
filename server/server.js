@@ -30,6 +30,7 @@ const FILES = {
   '/filipino-vietnamese-family.csv': 'filipino-vietnamese-family.csv',
   '/family-questions.csv': 'family-questions.csv',
   '/two-families.csv': 'two-families.csv',
+  '/christmas.csv': 'christmas.csv',
   '/sample-questions.csv': 'sample-questions.csv',
 };
 const TYPES = {

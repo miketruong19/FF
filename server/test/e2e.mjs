@@ -409,6 +409,22 @@ try {
   await ipHCtx.close(); await tvHCtx.close();
   step(`Two families loads (15, with TL/VI); GM hints show on the console only (${favHints} in Family favorites, ${twoHints.length} in Two families), and none reached the TV's screen or its ${hintFrames.length} frames`);
 
+  // ---------- the Christmas set: English with Vietnamese lines, no Tagalog ----------
+  const xCtx = await context('ipad');
+  const xPage = await open(xCtx, base + '/', 'ipad (christmas)');
+  await xPage.click('#sets button[data-set="4"]');
+  await xPage.waitForFunction(() => /20 questions \(from Christmas\)/.test(document.getElementById('fileInfo').textContent));
+  assert.equal(await xPage.textContent('#flags'), '');
+  const xmas = await xPage.evaluate(() => window.__ff.state.questions);
+  assert.ok(xmas.every((q) => q.vi && !q.tl), 'every question has a Vietnamese line and no Tagalog');
+  assert.deepEqual(xmas.map((q) => q.mult), [...Array(14).fill(1), 2, 2, 2, 3, 3, 3]);
+  const xHints = xmas.flatMap((q) => q.answers.map((a) => a.hint).filter(Boolean));
+  assert.ok(xHints.length > 100 && xHints.every((h) => /^\s*\/\s*\S/.test(h)), 'GM hints are Vietnamese only: ' + xHints.length);
+  await xPage.click('#btnStart'); await xPage.click('#btnSkipFo');
+  assert.ok((await xPage.textContent('#bTr')).startsWith('VI'), 'the iPad shows only the VI line');
+  await xCtx.close();
+  step(`Christmas loads (20, Vietnamese lines and ${xHints.length} Vietnamese GM hints, no Tagalog, last six ×2 and ×3)`);
+
   // ---------- the github.io build: no relay, no TV card ----------
   const plain = http.createServer(async (req, res) => {
     const p = new URL(req.url, 'http://x').pathname;

@@ -19,6 +19,7 @@ No server, no login. Once loaded it works offline.
 | `game-night.csv` | Default set, about an hour: 15 questions; last five are ×2 and ×3 |
 | `filipino-vietnamese-family.csv` | "Family favorites": 21 more questions, none repeated from Game night |
 | `family-questions.csv` | 24 general, everyday family-friendly questions |
+| `christmas.csv` | "Christmas": 20 questions on a Filipino Christmas in Canada (Noche Buena, Simbang Gabi, parols, balikbayan boxes, Boxing Day), English with Vietnamese lines and GM hints; the last six are ×2 and ×3 |
 | `two-families.csv` | "Two families": 15 short, low-English questions for two families, Filipino and Vietnamese |
 
 ## Put it on the iPad
@@ -93,7 +94,7 @@ Photos stay on the iPad. They're kept in Safari's storage for this app, so they 
 
 ## Adding questions
 
-**Built-in sets**: Setup has buttons for the three sets that ship with the app (Game night, Family favorites, Everyday family).
+**Built-in sets**: Setup has buttons for the sets that ship with the app (Game night, Family favorites, Everyday family, Two families, Christmas).
 Game night and Family favorites are written for a Filipino family vs a mixed Vietnamese-Filipino family: every question is about what both cultures share (cooking, fish sauce, rice, karaoke, parents), so neither side gets home turf.
 The first time the app opens on a device it loads Game night by itself. The sets are cached, so they load offline too.
 

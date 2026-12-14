@@ -1,11 +1,11 @@
 // Service worker: keeps a copy of the app so it works with no network.
 // Strategy: try the network first (so updates show right away). If it fails, or hasn't answered in
 // SLOW_MS (one bar of Wi-Fi in a basement), use the saved copy; a late answer still updates the cache.
-const CACHE = 'family-feud-v14';
+const CACHE = 'family-feud-v15';
 const SLOW_MS = 3000;
 // './' is the app on every host; Cloudflare redirects /index.html to /, so it isn't listed separately.
 const FILES = ['./', './xlsx.mini.min.js', './manifest.webmanifest',
-  './game-night.csv', './filipino-vietnamese-family.csv', './family-questions.csv', './two-families.csv'];
+  './game-night.csv', './filipino-vietnamese-family.csv', './family-questions.csv', './two-families.csv', './christmas.csv'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
