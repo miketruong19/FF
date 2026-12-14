@@ -43,6 +43,9 @@ try {
   await tv.waitForSelector('#faceoff .zone.t1.winner');
   say('face-off armed and buzzed on the TV');
 
+  // After a buzz the iPad is covered (#13): the game master holds Show answers to see the board.
+  await ipad.waitForSelector('#cover.active');
+  await ipad.locator('#btnShowAnswers').dispatchEvent('pointerdown');
   await ipad.waitForSelector('#board.active');
   // Joined to a TV, the iPad is the GM console: tap the answer they gave, or ✗.
   const judge = async (idx) => {
