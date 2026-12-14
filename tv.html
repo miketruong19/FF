@@ -171,9 +171,33 @@ body.nopf .zone { grid-template-rows: 0 11vh 15vh 5vh; align-content: center; }
 #corner { position: fixed; left: 1.6vh; top: 1.2vh; z-index: 30; font-size: 2vh; color: #475569; font-weight: 800; letter-spacing: .12em; }
 #soundHint { font-size: 2.6vh; font-weight: 700; border: .3vh solid #334155; border-radius: 1.4vh; padding: 1.2vh 2.4vh; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+/* ---- Christmas look: the iPad turns it on (Setup → 🎄 Christmas look); it rides in the snapshot ---- */
+body.xmas { --bg: #0b1f17; --panel: #133024; --a: #c62828; --a-dark: #7f1d1d; --b: #15803d; --b-dark: #14532d; --muted: #9fbfae; }
+body.xmas .front { background: linear-gradient(180deg, #b91c1c, #7f1d1d); border-color: var(--gold); }
+body.xmas .front span { background: #0b1f17; color: var(--gold); }
+body.xmas .slot.empty .front { background: #0f2a1f; border-color: #1a3d2e; }
+body.xmas .status.fo { background: #14532d; }
+body.xmas #wait .code { box-shadow: 0 0 0 1vh #b91c1c; }
+body.xmas #wait .title::before, body.xmas #wait .title::after { content: "🎄"; margin: 0 .3em; }
+.snow { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 25; opacity: .7;
+  background-image:
+    radial-gradient(circle at 20px 30px, #fff 0 1.6px, transparent 2.4px),
+    radial-gradient(circle at 95px 85px, #fff 0 1.2px, transparent 2.0px),
+    radial-gradient(circle at 60px 130px, #fff 0 2px, transparent 2.8px),
+    radial-gradient(circle at 110px 140px, #fff 0 2.4px, transparent 3.2px),
+    radial-gradient(circle at 30px 190px, #fff 0 1.6px, transparent 2.4px),
+    radial-gradient(circle at 180px 40px, #fff 0 2px, transparent 2.8px),
+    radial-gradient(circle at 190px 70px, #fff 0 1.2px, transparent 2.0px),
+    radial-gradient(circle at 60px 250px, #fff 0 2px, transparent 2.8px),
+    radial-gradient(circle at 260px 210px, #fff 0 1.6px, transparent 2.4px);
+  background-size: 150px 150px, 150px 150px, 150px 150px, 220px 220px, 220px 220px, 220px 220px, 300px 300px, 300px 300px, 300px 300px; }
+body.xmas .snow { display: block; animation: snowfall 22s linear infinite; }
+@keyframes snowfall { from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; } to { background-position: 0 300px, 0 300px, 0 300px, 0 440px, 0 440px, 0 440px, 0 300px, 0 300px, 0 300px; } }
+@media (prefers-reduced-motion: reduce) { body.xmas .snow { animation: none; } }
 </style>
 </head>
 <body>
+<div class="snow" aria-hidden="true"></div>
 
 <section id="wait" class="screen active">
   <div class="title">PAMILY PHEUD</div>
@@ -392,7 +416,7 @@ function names() {
   document.querySelectorAll('[data-score]').forEach((el) => { el.textContent = view && view.teams ? view.teams[Number(el.dataset.score)].score : 0; });
 }
 // Every redraw refits the text to the screen it ends on.
-function draw() { drawScreen(); fitAll(); }
+function draw() { document.body.classList.toggle('xmas', !!(view && view.xmas)); drawScreen(); fitAll(); }
 function drawScreen() {
   tag(); showPhotos();
   const v = view;
