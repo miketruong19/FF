@@ -2,7 +2,9 @@
 // sent, Resume, and dropping idle rooms.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Room, Rooms, newCode, normalCode, CODE_ALPHABET, IDLE_MS } from '../../shared/room.js';
+import { Room, Rooms, newCode, normalCode, CODE_ALPHABET, IDLE_MS, MISSES, addMiss, tooManyMisses } from '../../shared/room.js';
+import { WebSocket } from 'ws';
+import { createServer } from '../server.js';
 
 const conn = () => { const c = { role: null, got: [], closed: false }; c.send = (m) => c.got.push(m); c.close = () => { c.closed = true; }; return c; };
 const last = (c) => c.got[c.got.length - 1];
@@ -105,4 +107,51 @@ test('rooms are separate, and idle ones are dropped after 12 hours', () => {
   assert.equal(rooms.get(a.code), null);
   assert.ok(rooms.get(b.code));
   assert.equal(ipadA.closed, true);
+});
+
+test('a finished game drops its photos once nobody is left; a game in progress keeps them', () => {
+  const r = room(), ipad = conn(), tv = conn();
+  r.join(ipad, { t: 'host' }); r.join(tv, { t: 'tv' });
+  r.receive(ipad, { t: 'photo', team: 0, data: 'data:image/jpeg;base64,AAA' });
+  r.receive(ipad, { t: 'view', view: { phase: 'board' } });
+  assert.equal(r.leave(ipad), false); assert.equal(r.leave(tv), false);
+  assert.ok(r.photos[0], 'mid-game, Resume still needs them');
+  const back = conn(); r.join(back, { t: 'host', key: r.key });
+  r.receive(back, { t: 'view', view: { phase: 'end' } });
+  const tv2 = conn(); r.join(tv2, { t: 'tv' });
+  assert.equal(r.leave(back), false, 'a TV is still showing the winner');
+  assert.ok(r.photos[0]);
+  assert.equal(r.leave(tv2), true);
+  assert.deepEqual(r.photos, [null, null]);
+  const late = conn(); r.join(late, { t: 'tv' });
+  assert.deepEqual(last(late).photos, [null, null], 'someone with the code later sees no photos');
+});
+
+test('wrong codes: 20 an hour per address, then the window starts again', () => {
+  let e = null;
+  for (let i = 0; i < MISSES.max - 1; i++) e = addMiss(e, 1000);
+  assert.equal(tooManyMisses(e, 1000), false);
+  e = addMiss(e, 2000);
+  assert.equal(tooManyMisses(e, 2000), true);
+  assert.equal(tooManyMisses(e, 1000 + MISSES.windowMs), false);
+  assert.deepEqual(addMiss(e, 1000 + MISSES.windowMs), { n: 1, since: 1000 + MISSES.windowMs });
+});
+
+test('the relay says "slow" after 20 wrong codes, even for a real room', async () => {
+  const { server, rooms } = createServer();
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const url = 'ws://127.0.0.1:' + server.address().port + '/ws';
+  const ask = (msg) => new Promise((ok, fail) => {
+    const ws = new WebSocket(url);
+    ws.on('open', () => ws.send(JSON.stringify(msg)));
+    ws.on('message', (d) => { ok(JSON.parse(d)); ws.close(); });
+    ws.on('error', fail);
+  });
+  const real = rooms.create();
+  assert.equal((await ask({ t: 'tv', code: real.code })).t, 'joined');
+  const wrong = real.code === 'ZZZZ' ? 'YYYY' : 'ZZZZ';
+  for (let i = 0; i < MISSES.max; i++) assert.equal((await ask({ t: 'tv', code: wrong })).reason, 'nocode');
+  assert.equal((await ask({ t: 'tv', code: wrong })).reason, 'slow');
+  assert.equal((await ask({ t: 'tv', code: real.code })).reason, 'slow');
+  await new Promise((ok) => server.close(ok));
 });

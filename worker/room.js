@@ -6,7 +6,7 @@
 // in the object's own storage, and the sockets keep their role in an attachment. On the
 // next message the room is rebuilt from both.
 import { DurableObject } from 'cloudflare:workers';
-import { Room, IDLE_MS } from '../shared/room.js';
+import { Room, IDLE_MS, MISSES, addMiss, tooManyMisses } from '../shared/room.js';
 
 const randomKey = () => {
   const b = new Uint8Array(12);
@@ -85,6 +85,8 @@ export class FFRoom extends DurableObject {
       return new Response('ok');
     }
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
+    // A socket for a code no room holds is a wrong code: count it against the address.
+    if (!(await this.ctx.storage.get('code'))) await guard(this.env).miss(request.headers.get('cf-connecting-ip') || '');
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
@@ -111,7 +113,7 @@ export class FFRoom extends DurableObject {
   async webSocketError(ws) { await this.gone(ws); }
   async gone(ws) {
     const room = await this.load();
-    if (room) { room.leave(this.conn(ws)); await this.save(room); }
+    if (room) { const cleared = room.leave(this.conn(ws)); await this.save(room, cleared ? 'photo' : undefined); }
     this.conns.delete(ws);
   }
 
@@ -123,5 +125,23 @@ export class FFRoom extends DurableObject {
     await this.ctx.storage.deleteAll();
     this.room = null;
     this.conns.clear();
+  }
+}
+
+export const guard = (env) => env.GUARD.get(env.GUARD.idFromName('misses'));
+
+// Wrong room codes per address, for the whole site: one small object, so every room shares the count.
+export class Guard extends DurableObject {
+  async blocked(ip) { return tooManyMisses(await this.ctx.storage.get(ip)); }
+  async miss(ip) {
+    await this.ctx.storage.put(ip, addMiss(await this.ctx.storage.get(ip)));
+    if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + MISSES.windowMs);
+  }
+  // Forgets addresses whose hour is over.
+  async alarm() {
+    const now = Date.now(), all = await this.ctx.storage.list();
+    const old = [...all].filter(([, e]) => now - e.since >= MISSES.windowMs).map(([ip]) => ip);
+    for (let i = 0; i < old.length; i += 128) await this.ctx.storage.delete(old.slice(i, i + 128));
+    if (all.size > old.length) await this.ctx.storage.setAlarm(now + MISSES.windowMs);
   }
 }
