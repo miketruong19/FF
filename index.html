@@ -371,6 +371,7 @@ body.gm .gm-banner { display: block; }
         <button class="small" data-set="1">🍚 Family favorites (21 more)</button>
         <button class="small" data-set="2">🏠 Everyday family</button>
         <button class="small" data-set="3">🍁 Two families</button>
+        <button class="small" data-set="4">🎄 Christmas</button>
       </div>
       <div class="hint">One row per question, best answer first. Columns:
         <code>Question | Answer 1 | Points 1 | … | Answer 8 | Points 8 | Multiplier</code>. Multiplier is optional: 1, 2 or 3.
@@ -636,6 +637,7 @@ const BUILT_IN = [
   { file: 'filipino-vietnamese-family.csv', name: 'Family favorites' },
   { file: 'family-questions.csv', name: 'Everyday family' },
   { file: 'two-families.csv', name: 'Two families' },
+  { file: 'christmas.csv', name: 'Christmas' },
 ];
 async function loadBuiltIn(i, quiet) {
   const set = BUILT_IN[i];
