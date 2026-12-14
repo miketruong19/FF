@@ -27,9 +27,10 @@ export const CODE_LENGTH = 4;
 export const IDLE_MS = 12 * 60 * 60 * 1000;                // a room nobody has touched for 12 hours is dropped
 export const LIMITS = { view: 16 * 1024, photo: 320 * 1024, backup: 512 * 1024 };   // a photo is a ~1024px JPEG data: URL
 
-// Wrong codes one address may try per hour. A family mistypes a few; someone guessing codes to
-// watch other games runs into this long before finding one (331,776 codes, a few live at once).
-export const MISSES = { max: 20, windowMs: 60 * 60 * 1000 };
+// Wrong codes one address may try per hour. A whole house shares one address, so this leaves room
+// for a party's worth of typos and expired TV rooms; someone guessing codes to watch other games
+// still runs into it long before finding one (331,776 codes, a few live at once).
+export const MISSES = { max: 60, windowMs: 60 * 60 * 1000 };
 
 // One address's wrong codes as { n, since }: a fixed window that starts at its first miss.
 export function addMiss(entry, now = Date.now()) {

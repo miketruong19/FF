@@ -62,7 +62,7 @@ What to know:
 
 ### Hosting on Cloudflare
 
-One Worker (`worker/`, `wrangler.jsonc`) serves the game's files and runs one Durable Object per game code. It uses the same `shared/room.js` room logic as the Node relay, with hibernating WebSockets, and it fits the free plan. A room is dropped 12 hours after it was last used. A second, small Durable Object (`Guard`) counts wrong room codes per address: after 20 in an hour, that address can't join any room until the hour is up, so codes can't be guessed to watch other games. `.assetsignore` keeps the code, tests and docs off the public site.
+One Worker (`worker/`, `wrangler.jsonc`) serves the game's files and runs one Durable Object per game code. It uses the same `shared/room.js` room logic as the Node relay, with hibernating WebSockets, and it fits the free plan. A room is dropped 12 hours after it was last used. A second, small Durable Object (`Guard`) counts wrong room codes per address: after 60 in an hour, that address can't join any room until the hour is up, so codes can't be guessed to watch other games. `.assetsignore` keeps the code, tests and docs off the public site.
 
 ```
 npm install

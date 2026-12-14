@@ -127,7 +127,7 @@ test('a finished game drops its photos once nobody is left; a game in progress k
   assert.deepEqual(last(late).photos, [null, null], 'someone with the code later sees no photos');
 });
 
-test('wrong codes: 20 an hour per address, then the window starts again', () => {
+test('wrong codes: 60 an hour per address, then the window starts again', () => {
   let e = null;
   for (let i = 0; i < MISSES.max - 1; i++) e = addMiss(e, 1000);
   assert.equal(tooManyMisses(e, 1000), false);
@@ -137,7 +137,7 @@ test('wrong codes: 20 an hour per address, then the window starts again', () => 
   assert.deepEqual(addMiss(e, 1000 + MISSES.windowMs), { n: 1, since: 1000 + MISSES.windowMs });
 });
 
-test('the relay says "slow" after 20 wrong codes, even for a real room', async () => {
+test('the relay says "slow" after 60 wrong codes, even for a real room', async () => {
   const { server, rooms } = createServer();
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   const url = 'ws://127.0.0.1:' + server.address().port + '/ws';
