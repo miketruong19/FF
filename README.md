@@ -55,6 +55,7 @@ What to know:
 
 - **The iPad is the whole game.** The TV only mirrors it. Answers reach the TV only once they're revealed, never the GM's list.
 - **If the internet drops,** the game carries on on the iPad and the TV says *Waiting for the iPad…*. When the line is back, the TV catches up by itself. Reloading the TV keeps the same code.
+- **Someone else typed the code first?** The first iPad to connect is the game master, so your iPad says the code *already has a game master*. Press **N** on the TV (or click **New code**) to get a fresh code. If an iPad is already connected, the TV asks you to press N a second time. The old room, and whoever took it, no longer reaches the TV.
 - **Resume:** the room keeps a copy of the game. If the iPad reloads or loses its storage, open the iPad's game link again (it carries the code), and **Resume game** brings back the questions, scores and photos.
 - **Photos** go to the TV once, shrunk to 1,024 pixels. They're held only in the room while it lasts, which is 12 hours after it was last used.
 - Several games can run at once, each with its own code.

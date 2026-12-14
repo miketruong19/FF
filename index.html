@@ -859,7 +859,7 @@ const TV = (() => {
       const c = code;
       want = false; code = key = null; offer = null; remember();
       if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} ws = null; }
-      note = m.reason === 'taken' ? c + ' already has a game master. Check the code on the TV.' : 'No game with code ' + c + '. Check the code on the TV.';
+      note = m.reason === 'taken' ? c + ' already has a game master. If that’s not you, press N on the TV for a new code.' : 'No game with code ' + c + '. Check the code on the TV.';
       state = 'off'; paint();
     } else if (m.t === 'backup') applyBackup(m);
   }
