@@ -506,6 +506,43 @@ try {
   await pCtx.close(); plain.close();
   step('long answers stay on one line on the iPad board (landscape, upright, small iPad): the tile shrinks the text instead');
 
+  // ---------- someone else typed the code first: N on the TV gives a new one ----------
+  {
+    const tCtx = await context('tv'); const t = await open(tCtx, base + '/tv', 'tvN');
+    const c1 = await tvCode(t);
+    const sCtx = await context('ipad'); const stranger = await open(sCtx, base + '/', 'stranger');
+    await stranger.waitForSelector('#tvCard:not([hidden])');
+    await stranger.fill('#tvCode', c1); await stranger.click('#btnTvJoin');
+    await stranger.waitForFunction(() => document.getElementById('tvState').textContent.includes('On the TV'));
+    await t.waitForFunction(() => document.getElementById('wReady').textContent.includes('connected'));
+    const gCtx = await context('ipad'); const gm = await open(gCtx, base + '/', 'realGm');
+    await gm.waitForSelector('#tvCard:not([hidden])');
+    await gm.fill('#tvCode', c1); await gm.click('#btnTvJoin');
+    await gm.waitForFunction(() => document.getElementById('tvHint').textContent.includes('press N on the TV'));
+    await shot(gm, 'ipad-taken');
+    await t.keyboard.press('n');                                   // an iPad is connected: the first N only asks
+    await t.waitForFunction(() => document.getElementById('corner').textContent.includes('Press N again'));
+    await shot(t, 'tv-press-again');
+    assert.equal(await t.textContent('#wCode'), c1);
+    await t.keyboard.press('n');
+    await t.waitForFunction((c) => /^[A-Z]{4}$/.test(document.getElementById('wCode').textContent) && document.getElementById('wCode').textContent !== c, c1);
+    const c2 = await t.textContent('#wCode');
+    assert.equal(await t.$eval('#wReady', (e) => e.hidden), true, 'the stranger is gone from the TV');
+    await shot(t, 'tv-new-code');
+    await gm.fill('#tvCode', c2); await gm.click('#btnTvJoin');
+    await gm.waitForFunction(() => document.getElementById('tvState').textContent.includes('On the TV'));
+    await gm.click('#btnStart');
+    await t.waitForSelector('#faceoff.active');
+    await stranger.click('#btnStart').catch(() => {});
+    await t.waitForTimeout(600);
+    assert.ok(await t.$('#faceoff.active'), 'the stranger’s old room no longer reaches the TV');
+    await t.keyboard.press('n'); await t.waitForTimeout(4300);   // one stray N mid-game: nothing happens
+    assert.equal(await t.textContent('#corner'), c2);
+    assert.ok(await t.$('#faceoff.active'));
+    await sCtx.close(); await gCtx.close(); await tCtx.close();
+    step('a stranger took the code first: the real iPad is told to press N on the TV; N asks once, N again gives a new code, the stranger is cut off, and one stray N mid-game does nothing');
+  }
+
   // The stand-in static server answers the relay probe (api/info) with 404, as any plain host would.
   const real = errors.filter((e) => !/^github\.io build console: Failed to load resource: .*404/.test(e));
   assert.deepEqual(real, []);
