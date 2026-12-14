@@ -348,9 +348,30 @@ body.gm .gm-banner { display: block; }
   .team .tname .ctl { display: none !important; }
   .team .tphoto { width: 34px; height: 34px; }
 }
+/* ---- Christmas look: Setup → 🎄 Christmas look, on by itself with the Christmas set ----
+   Pine-green background, red and green teams, red tiles with gold edges, and light snow. */
+body.xmas { --bg: #0b1f17; --panel: #133024; --panel2: #1a3d2e; --muted: #9fbfae;
+  --a: #c62828; --a-dark: #7f1d1d; --b: #15803d; --b-dark: #14532d; }
+body.xmas .front { background: linear-gradient(180deg, #b91c1c, #7f1d1d); border-color: var(--gold); }
+body.xmas .front span { background: #0b1f17; color: var(--gold); }
+body.xmas .slot.empty .front { background: #0f2a1f; border-color: #1a3d2e; }
+body.xmas .b-status.fo { background: #14532d; }
+body.xmas .teams .ta span { color: #fca5a5; }
+body.xmas .teams .tb span { color: #86efac; }
+body.xmas .setup-wrap h1::before, body.xmas .setup-wrap h1::after { content: "🎄"; margin: 0 .3em; }
+.snow { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 5; opacity: .55;
+  background-image:
+    radial-gradient(circle at 20px 30px, #fff 0 1.6px, transparent 2.4px),
+    radial-gradient(circle at 110px 140px, #fff 0 2.4px, transparent 3.2px),
+    radial-gradient(circle at 190px 70px, #fff 0 1.2px, transparent 2px);
+  background-size: 150px 150px, 220px 220px, 300px 300px; }
+body.xmas .snow { display: block; animation: snowfall 22s linear infinite; }
+@keyframes snowfall { from { background-position: 0 0, 0 0, 0 0; } to { background-position: 0 300px, 0 440px, 0 300px; } }
+@media (prefers-reduced-motion: reduce) { body.xmas .snow { animation: none; } }
 </style>
 </head>
 <body>
+<div class="snow" aria-hidden="true"></div>
 <div id="app">
 
 <!-- ================= SETUP ================= -->
@@ -403,6 +424,7 @@ body.gm .gm-banner { display: block; }
       <button id="btnStart" class="primary" disabled>Start game</button>
       <button id="btnContinue" style="display:none">Continue game</button>
       <button class="btn-sound small" id="btnSound">🔊 Sound on</button>
+      <button class="small" id="btnXmas" aria-pressed="false">🎄 Christmas look: off</button>
       <span id="startHint" class="hint" style="margin:0"></span>
     </div></div>
 
@@ -520,7 +542,7 @@ function defaultState() {
   return {
     questions: [], flags: [], sheetName: '',
     teams: [{ name: 'Team A', score: 0 }, { name: 'Team B', score: 0 }],
-    qi: 0, phase: 'setup', round: null, gmView: false, qHidden: false, setupOpen: false, sound: true,
+    qi: 0, phase: 'setup', round: null, gmView: false, qHidden: false, setupOpen: false, sound: true, xmas: false,
   };
 }
 function qMult(i) { const q = S.questions[i]; return q && q.mult ? q.mult : 1; }
@@ -627,6 +649,7 @@ function parseSheet(data, type) {
 }
 function applyQuestions(res, name) {
   S.questions = res.questions; S.flags = res.flags; S.sheetName = name;
+  if (name === 'Christmas') S.xmas = true;   // the Christmas set brings the Christmas look; the switch turns it off
   S.phase = 'setup'; S.round = null; S.qi = 0; S.setupOpen = false;
   clearUndo(); save(); render();
 }
@@ -737,6 +760,7 @@ const consoleMode = () => document.body.classList.contains('console');
 let tvX = 0, tvXn = 1;   // counts the X flashes (and how many X's the last one showed) (strikes, face-off misses, missed steals), so the TV flashes each once
 function tvView() {
   const v = { phase: S.phase, teams: [0, 1].map((t) => ({ name: tname(t), score: S.teams[t].score })) };
+  if (S.xmas) v.xmas = true;
   const r = S.round, q = cur();
   if (S.phase === 'setup' || !r || !q) { v.phase = 'setup'; return v; }
   v.qn = S.qi + 1; v.qs = S.questions.length;
@@ -1204,6 +1228,12 @@ const Sound = (() => {
     }),
   };
 })();
+// The Christmas look, on this iPad and (through the snapshot) on the TV.
+function renderLook() {
+  document.body.classList.toggle('xmas', !!S.xmas);
+  const b = $('btnXmas'); b.textContent = '🎄 Christmas look: ' + (S.xmas ? 'on' : 'off'); b.setAttribute('aria-pressed', String(!!S.xmas));
+}
+function toggleLook() { S.xmas = !S.xmas; save(); renderLook(); TV.changed(); }
 function toggleSound() { S.sound = !S.sound; save(); if (S.sound) { Sound.unlock(); Sound.ding(false); } renderSoundBtns(); }
 function renderSoundBtns() { document.querySelectorAll('.btn-sound').forEach((b) => { b.textContent = S.sound ? '🔊 Sound on' : '🔇 Sound off'; }); }
 
@@ -1628,7 +1658,7 @@ function render() {
   const onBoard = S.phase === 'board' && !S.setupOpen;
   $('gmToggle').style.display = onBoard && !consoleMode() ? 'block' : 'none';
   if (!onBoard) document.body.classList.remove('gm');
-  closeGm(); hideCurtain(); renderSoundBtns();
+  closeGm(); hideCurtain(); renderSoundBtns(); renderLook();
   if (S.phase === 'setup' || S.setupOpen) { $('setup').classList.add('active'); renderSetup(); }
   else if (S.phase === 'faceoff') { $('faceoff').classList.add('active'); renderFaceoff(); }
   else if (S.phase === 'end') { $('end').classList.add('active'); renderEnd(); }
@@ -1662,6 +1692,7 @@ function holdEnd() { clearTimeout(holdTimer); $('btnShowAnswers').classList.remo
 // ---------- events ----------
 $('file').addEventListener('change', (e) => { if (e.target.files[0]) handleFile(e.target.files[0]); e.target.value = ''; });
 $('btnStart').addEventListener('click', startGame);
+$('btnXmas').addEventListener('click', toggleLook);
 $('btnContinue').addEventListener('click', continueGame);
 $('btnAddQ').addEventListener('click', () => openEditor(-1));
 $('sets').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) loadBuiltIn(Number(b.dataset.set)); });

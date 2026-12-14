@@ -332,6 +332,26 @@ try {
   console.log('    bytes sent by the iPads → ' + ['view', 'photo', 'backup', 'host', 'ping'].map(line).join(' · '));
   step('bytes logged');
 
+  // ---------- the Christmas look: a Setup switch, mirrored on the TV, kept on reload ----------
+  const lookTvCtx = await context('tv');
+  const lookTv = await open(lookTvCtx, base + '/tv', 'tv (look)');
+  const lookCode = await tvCode(lookTv);
+  const lookCtx = await context('ipad');
+  const lookPad = await open(lookCtx, base + '/', 'ipad (look)');
+  await lookPad.waitForSelector('#tvCard:not([hidden])');
+  await lookPad.fill('#tvCode', lookCode); await lookPad.click('#btnTvJoin'); await lookPad.waitForSelector('body.console');
+  assert.equal(await lookPad.textContent('#btnXmas'), '🎄 Christmas look: off');
+  await lookPad.click('#btnXmas');
+  assert.equal(await lookPad.textContent('#btnXmas'), '🎄 Christmas look: on');
+  assert.ok(await lookPad.evaluate(() => document.body.classList.contains('xmas') && getComputedStyle(document.querySelector('.snow')).display === 'block'));
+  await lookTv.waitForFunction(() => document.body.classList.contains('xmas'));
+  await lookPad.reload(); await lookPad.waitForSelector('body.console');
+  assert.ok(await lookPad.evaluate(() => document.body.classList.contains('xmas')), 'kept after a reload');
+  await lookPad.click('#btnXmas');
+  await lookTv.waitForFunction(() => !document.body.classList.contains('xmas'));
+  await lookCtx.close(); await lookTvCtx.close();
+  step('the Christmas look: the Setup switch turns it on (snow included) on the iPad and the TV, a reload keeps it, and off turns both back');
+
   // ---------- an old save from before the translations ----------
   // Family favorites saved on the iPad before it had Tagalog and Vietnamese: a reload fills them in
   // from the built-in set, keeps a line the GM typed, and leaves a home-made question alone.
