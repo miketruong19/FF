@@ -241,7 +241,10 @@ table.qs .tot.bad { color: var(--red); font-weight: 700; }
 .front { background: linear-gradient(180deg, #1d4ed8, #1e3a8a); border: 3px solid #3b82f6; font-size: min(7vh, 48px); }
 .front span { background: #0b1220; border-radius: 50%; width: 1.6em; height: 1.6em; display: flex; align-items: center; justify-content: center; }
 .back { background: linear-gradient(180deg, #fde68a, #f59e0b); color: #1c1917; transform: rotateY(180deg); padding: 0 14px; justify-content: space-between; gap: 10px; }
-.back .ans { font-size: min(4.2vh, 30px); text-transform: uppercase; line-height: 1.1; flex: 1; }
+.back .ans { font-size: min(4.2vh, 30px); text-transform: uppercase; line-height: 1.1; flex: 1; min-width: 0; white-space: nowrap; }   /* one line: fitTiles() shrinks it */
+.slot.tight .back { padding: 0 8px; gap: 6px; }   /* a long answer in a narrow tile: no capitals, smaller points */
+.slot.tight .back .ans { text-transform: none; }
+.slot.tight .back .pts { font-size: min(3.6vh, 24px); padding: 2px 6px; min-width: 1.8em; }
 .back .pts { font-size: min(5vh, 36px); background: #1c1917; color: var(--gold); border-radius: 10px; padding: 4px 12px; min-width: 2.2em; text-align: center; }
 .slot.empty .inner { transform: none !important; }
 .slot.empty .front { background: #111827; border-color: #1f2937; }
@@ -398,6 +401,7 @@ body.xmas .snow { display: block; animation: snowfall 22s linear infinite; }
         <button class="small" data-set="1">🍚 Family favorites (21 more)</button>
         <button class="small" data-set="2">🏠 Everyday family</button>
         <button class="small" data-set="3">🍁 Two families</button>
+        <button class="small" data-set="4">🎄 Christmas</button>
       </div>
       <div class="hint">One row per question, best answer first. Columns:
         <code>Question | Answer 1 | Points 1 | … | Answer 8 | Points 8 | Multiplier</code>. Multiplier is optional: 1, 2 or 3.
@@ -450,6 +454,7 @@ body.xmas .snow { display: block; animation: snowfall 22s linear infinite; }
     <button id="btnArm" class="primary">Arm buzzers</button>
     <button id="btnSkipFo" class="small">Skip face-off</button>
     <button id="btnFoSetup" class="small">Setup</button>
+    <button id="btnFoBack" class="small back-round" hidden></button>
   </div>
   <div class="fo-zones">
     <div class="zone" data-side="0"><img class="tphoto" data-photo="0" alt="" hidden><div class="zone-name"></div><div class="zone-big">BUZZ</div><div class="zone-sub"></div><div class="zone-guess"></div></div>
@@ -498,7 +503,7 @@ body.xmas .snow { display: block; animation: snowfall 22s linear infinite; }
     <div class="e-team t0"><img class="tphoto" data-photo="0" alt="" hidden><div class="e-name"></div><div class="e-score"></div></div>
     <div class="e-team t1"><img class="tphoto" data-photo="1" alt="" hidden><div class="e-name"></div><div class="e-score"></div></div>
   </div>
-  <div class="e-actions"><button id="btnPlayAgain" class="primary">Play again</button><button id="btnEndSetup">Setup</button></div>
+  <div class="e-actions"><button id="btnPlayAgain" class="primary">Play again</button><button id="btnEndSetup">Setup</button><button id="btnEndBack" class="back-round" hidden></button></div>
 </section>
 
 <div id="qEditor" class="overlay"><div class="ed-box">
@@ -665,6 +670,7 @@ const BUILT_IN = [
   { file: 'filipino-vietnamese-family.csv', name: 'Family favorites' },
   { file: 'family-questions.csv', name: 'Everyday family' },
   { file: 'two-families.csv', name: 'Two families' },
+  { file: 'christmas.csv', name: 'Christmas' },
 ];
 async function loadBuiltIn(i, quiet) {
   const set = BUILT_IN[i];
@@ -1022,7 +1028,7 @@ function renderSetup() {
 // ---------- undo ----------
 // Every game action saves a snapshot first; Undo puts the last one back. The list is cleared on a new question.
 let undoStack = [];
-function snap() { return JSON.stringify({ round: S.round, teams: S.teams, phase: S.phase }); }
+function snap() { return JSON.stringify({ round: S.round, teams: S.teams, phase: S.phase, qi: S.qi }); }
 function doAction(label, fn) {
   const before = snap();
   const out = fn();
@@ -1034,11 +1040,14 @@ function renderUndo() {
   const b = $('btnUndo'), u = undoStack[undoStack.length - 1];
   b.disabled = !u;
   b.textContent = u ? '↶ Undo: ' + u.label : '↶ Undo';
+  // After leaving a round in play (goQuestion), the face-off and end screens offer it back too.
+  const back = u && u.label.startsWith('Back to question') ? '↶ ' + u.label : '';
+  document.querySelectorAll('.back-round').forEach((x) => { x.hidden = !back; x.textContent = back; });
 }
 function undo() {
   const u = undoStack.pop(); if (!u) return;
   const d = JSON.parse(u.data);
-  S.round = d.round; S.teams = d.teams; S.phase = d.phase;
+  S.round = d.round; S.teams = d.teams; S.phase = d.phase; if (d.qi != null) S.qi = d.qi;
   builtFor = -1; pendingX = []; celebrate = false; busy = false;
   save(); render(); renderUndo();
   toast('Undid: ' + u.label);
@@ -1255,6 +1264,7 @@ let buzzT1 = 0, toBoardTimer = null, countTimer = null;
 // A tap during the count is ignored (it flashes, like a tap before arming) so nobody can jump the gun.
 function arm() {
   const fo = S.round.fo, round = S.round;
+  if (undoStack.length && undoStack[undoStack.length - 1].label.startsWith('Back to question')) clearUndo();   // the new round has begun
   fo.stage = 'countdown'; fo.cd = 3; fo.winner = null; fo.lead = null;
   Sound.tick(false); renderFaceoff();
   clearInterval(countTimer);
@@ -1519,12 +1529,24 @@ function renderEnd() {
   }
   TV.changed();
 }
+// A round has started and its pot hasn't been given: leaving it loses the pot and what's on the board.
+function roundInPlay() {
+  const r = S.round;
+  return !!r && !r.over && (r.fo.stage !== 'idle' || r.pot > 0 || r.strikes > 0 || r.revealed.some(Boolean));
+}
 function goQuestion(delta) {
   const n = S.qi + delta;
-  if (delta > 0 && n >= S.questions.length) { finishGame(); return; }
-  if (n < 0 || n >= S.questions.length) return;
+  const finishing = delta > 0 && n >= S.questions.length;
+  if (!finishing && (n < 0 || n >= S.questions.length)) return;
+  // ◀ and ▶ sit next to Hide: a stray tap mid-round asks first, and Undo can still bring the round back.
+  const inPlay = roundInPlay();
+  if (inPlay && !confirm('Leave question ' + (S.qi + 1) + '? This round is still in play' + (S.round.pot ? ', and its pot of ' + potValue() + ' isn’t given to a team yet' : '') + '.\nUndo brings it back.')) return;
+  const before = { label: 'Back to question ' + (S.qi + 1), data: snap() };
+  clearUndo();
+  if (inPlay) { undoStack.push(before); renderUndo(); }
+  if (finishing) { finishGame(); return; }
   S.qi = n; S.round = newRound(qMult(n)); S.qHidden = false;   // multiplier comes from the question
-  S.phase = 'faceoff'; clearUndo(); save(); render();
+  S.phase = 'faceoff'; save(); render();
 }
 function toggleQ() { S.qHidden = !S.qHidden; save(); renderBoard(); }
 function toggleGm() {
@@ -1550,6 +1572,30 @@ function buildBoard() {
   g.querySelectorAll('.slot').forEach((el, i) => { el.classList.toggle('flipped', shown[i]); el.classList.toggle('revealed', S.round.revealed[i]); });
   void g.offsetWidth; g.classList.remove('noanim');
 }
+// An answer stays on one line: a long one shrinks until it fits its tile (so does its GM hint),
+// down to MIN_TILE_PX. Same rule as the TV (#12), on the iPad's board and GM console.
+const MIN_TILE_PX = 11, TIGHT_PX = 16;
+function fitTiles() {
+  const fit = (el, ok, min = MIN_TILE_PX) => {
+    el.style.fontSize = '';
+    if (ok()) return;
+    let hi = parseFloat(getComputedStyle(el).fontSize), lo = min;
+    for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; el.style.fontSize = mid + 'px'; if (ok()) lo = mid; else hi = mid; }
+    el.style.fontSize = lo + 'px';
+  };
+  $('grid').querySelectorAll('.slot:not(.empty) .ans').forEach((ans) => {
+    const slot = ans.closest('.slot');
+    slot.classList.remove('tight');
+    if (!ans.clientWidth) return;   // not on screen
+    const hint = ans.querySelector('.hint');
+    // The GM's hint is small print and may go smaller (7px) than the answer.
+    const both = () => { if (hint && hint.offsetParent) fit(hint, () => hint.scrollWidth <= ans.clientWidth + 1, 7); fit(ans, () => ans.scrollWidth <= ans.clientWidth + 1); };
+    both();
+    // Still small (an upright iPad): drop the capitals and shrink the points box, then fit again.
+    if (parseFloat(getComputedStyle(ans).fontSize) < TIGHT_PX) { slot.classList.add('tight'); both(); }
+  });
+}
+window.addEventListener('resize', () => { if ($('board').classList.contains('active')) fitTiles(); });
 function renderBoard() {
   const q = cur(), r = S.round, g = $('grid');
   if (builtFor !== S.qi || g.children.length !== MAX) buildBoard();
@@ -1655,6 +1701,7 @@ function renderBoard() {
     }
     if (celebrate) { celebrate = false; setTimeout(() => Sound.fanfare(), t + 150); }
   }
+  fitTiles();
   TV.changed();
 }
 
@@ -1758,6 +1805,7 @@ $('btnStrike').addEventListener('click', () => {
   const c = guessContext(); if (c && !busy) playOut(c, -1);   // the TV gets "Survey says…" then the X
 });
 $('btnUndo').addEventListener('click', undo);
+document.querySelectorAll('.back-round').forEach((x) => x.addEventListener('click', undo));
 $('btnCoverUndo').addEventListener('click', undo);
 $('btnShowAnswers').addEventListener('pointerdown', holdStart);
 ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => $('btnShowAnswers').addEventListener(ev, holdEnd));

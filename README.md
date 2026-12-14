@@ -13,13 +13,14 @@ No server, no login. Once loaded it works offline.
 | `tv.html` | The TV screen for TV mode: read-only, big type |
 | `server/`, `shared/room.js` | The TV relay (Node) and its room logic; see TV mode |
 | `xlsx.mini.min.js` | SheetJS, reads `.xlsx` and `.csv` files in the browser (Apache-2.0, see `LICENSE-sheetjs.txt`) |
-| `sw.js` | Service worker: keeps a copy of the app; uses the network when it can, the saved copy when offline |
+| `sw.js` | Service worker: keeps a copy of the app; uses the network when it can, the saved copy when offline or when the network takes over 3 s |
 | `manifest.webmanifest` | Lets Safari "Add to Home Screen" as a full-screen app |
 | `sample-questions.csv` | Example sheet, includes two bad rows so you can see them flagged |
 | `game-night.csv` | Default set, about an hour: 15 questions; last five are ×2 and ×3 |
 | `filipino-vietnamese-family.csv` | "Family favorites": 21 more questions, none repeated from Game night |
 | `family-questions.csv` | 24 general, everyday family-friendly questions |
-| `two-families.csv` | "Two families": 15 short, low-English questions for a Filipino family from Niagara Falls and a Vietnamese family from Toronto |
+| `christmas.csv` | "Christmas": 20 questions on a Filipino Christmas in Canada (Noche Buena, Simbang Gabi, parols, balikbayan boxes, Boxing Day), English with Vietnamese lines and GM hints; the last six are ×2 and ×3 |
+| `two-families.csv` | "Two families": 15 short, low-English questions for two families, Filipino and Vietnamese |
 
 ## Put it on the iPad
 
@@ -55,7 +56,7 @@ What to know:
 - **The iPad is the whole game.** The TV only mirrors it. Answers reach the TV only once they're revealed, never the GM's list.
 - **If the internet drops,** the game carries on on the iPad and the TV says *Waiting for the iPad…*. When the line is back, the TV catches up by itself. Reloading the TV keeps the same code.
 - **Resume:** the room keeps a copy of the game. If the iPad reloads or loses its storage, open the iPad's game link again (it carries the code), and **Resume game** brings back the questions, scores and photos.
-- **Photos** go to the TV once, shrunk to 256 pixels. They're held only in the room while it lasts, which is 12 hours after it was last used.
+- **Photos** go to the TV once, shrunk to 1,024 pixels. They're held only in the room while it lasts, which is 12 hours after it was last used.
 - Several games can run at once, each with its own code.
 
 ### Hosting on Cloudflare
@@ -93,7 +94,7 @@ Photos stay on the iPad. They're kept in Safari's storage for this app, so they 
 
 ## Adding questions
 
-**Built-in sets**: Setup has buttons for the three sets that ship with the app (Game night, Family favorites, Everyday family).
+**Built-in sets**: Setup has buttons for the sets that ship with the app (Game night, Family favorites, Everyday family, Two families, Christmas).
 Game night and Family favorites are written for a Filipino family vs a mixed Vietnamese-Filipino family: every question is about what both cultures share (cooking, fish sauce, rice, karaoke, parents), so neither side gets home turf.
 The first time the app opens on a device it loads Game night by itself. The sets are cached, so they load offline too.
 
@@ -145,5 +146,6 @@ Rows whose points total more than 100 are skipped. Rows not in descending order 
 6. **Next question / Finish game** appears in the banner when the round is over. Finish shows the final score and winner; **Play again** starts over.
 7. **Undo** (side panel) takes back the last action: a reveal, strike, face-off pick, Play/Pass, steal, pot award, ×2/×3 or score edit.
    Tap it again to go further back. The list clears when you move to another question.
+   **◀ / ▶** in the middle of a round (anything revealed, struck or buzzed, pot not yet given) asks first, and **↶ Back to question N** on the next screen brings the round back.
 8. **GM view** (top-right pill) shows every answer. Anything revealed or struck there plays with animation and sound when you switch back.
 9. **Sound**: game-show style sounds made in code (not the TV show's). Toggle with the Sound button. If the iPad is silent, check its volume and silent switch.

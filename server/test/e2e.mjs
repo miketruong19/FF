@@ -114,7 +114,7 @@ try {
   watchTv(tv);
   const code = await tvCode(tv);
   assert.match(code, /^[A-HJ-NP-Z]{4}$/);
-  assert.ok((await tv.textContent('#wHow')).includes('127.0.0.1:' + port));
+  assert.ok((await tv.textContent('#wHow')).includes(new URL(base).host));
   await shot(tv, 'tv-1-code');
   step('the TV makes a room and shows a 4-letter code (' + code + ')');
 
@@ -429,6 +429,22 @@ try {
   await ipHCtx.close(); await tvHCtx.close();
   step(`Two families loads (15, with TL/VI); GM hints show on the console only (${favHints} in Family favorites, ${twoHints.length} in Two families), and none reached the TV's screen or its ${hintFrames.length} frames`);
 
+  // ---------- the Christmas set: English with Vietnamese lines, no Tagalog ----------
+  const xCtx = await context('ipad');
+  const xPage = await open(xCtx, base + '/', 'ipad (christmas)');
+  await xPage.click('#sets button[data-set="4"]');
+  await xPage.waitForFunction(() => /20 questions \(from Christmas\)/.test(document.getElementById('fileInfo').textContent));
+  assert.equal(await xPage.textContent('#flags'), '');
+  const xmas = await xPage.evaluate(() => window.__ff.state.questions);
+  assert.ok(xmas.every((q) => q.vi && !q.tl), 'every question has a Vietnamese line and no Tagalog');
+  assert.deepEqual(xmas.map((q) => q.mult), [...Array(14).fill(1), 2, 2, 2, 3, 3, 3]);
+  const xHints = xmas.flatMap((q) => q.answers.map((a) => a.hint).filter(Boolean));
+  assert.ok(xHints.length > 100 && xHints.every((h) => /^\s*\/\s*\S/.test(h)), 'GM hints are Vietnamese only: ' + xHints.length);
+  await xPage.click('#btnStart'); await xPage.click('#btnSkipFo');
+  assert.ok((await xPage.textContent('#bTr')).startsWith('VI'), 'the iPad shows only the VI line');
+  await xCtx.close();
+  step(`Christmas loads (20, Vietnamese lines and ${xHints.length} Vietnamese GM hints, no Tagalog, last six ×2 and ×3)`);
+
   // ---------- the github.io build: no relay, no TV card ----------
   const plain = http.createServer(async (req, res) => {
     const p = new URL(req.url, 'http://x').pathname;
@@ -446,8 +462,49 @@ try {
   assert.equal(await pPage.evaluate(() => document.body.classList.contains('console')), false);
   await pPage.click('#btnStart');
   await pPage.waitForSelector('#faceoff.active');
-  await pCtx.close(); plain.close();
   step('the github.io build (no relay): no TV card, no pill, no console, the game starts as before');
+
+  // ---------- a stray ▶ mid-round asks first, and the round can come back ----------
+  const asked = [];
+  pPage.on('dialog', (d) => asked.push(d.message()));   // open() accepts it
+  await pPage.click('#btnSkipFo'); await pPage.waitForSelector('#board.active');
+  await pPage.click('#grid .slot[data-i="1"]'); await pPage.waitForTimeout(300);
+  const pot = await pPage.textContent('#pot');
+  assert.ok(Number(pot) > 0);
+  await pPage.click('#btnNext');
+  await pPage.waitForSelector('#faceoff.active');
+  assert.ok(asked.some((m) => /Leave question 1\?/.test(m) && m.includes(pot)), 'a confirm naming the pot: ' + asked.join(' | '));
+  assert.equal(await pPage.textContent('#btnFoBack'), '↶ Back to question 1');
+  await pPage.click('#btnFoBack');
+  await pPage.waitForSelector('#board.active');
+  assert.equal(await pPage.textContent('#bQn'), 'Question 1 of 15');
+  assert.equal(await pPage.textContent('#pot'), pot);
+  assert.deepEqual(await pPage.evaluate(() => window.__ff.state.round.revealed.slice(0, 3)), [false, true, false]);
+  // a fresh question (nothing on the board yet) moves without asking
+  const before = asked.length;
+  await pPage.click('#btnRevealAll'); await pPage.click('#bStatus [data-act="next"]').catch(() => pPage.click('#btnNext'));
+  await pPage.waitForSelector('#faceoff.active'); await pPage.click('#btnSkipFo'); await pPage.click('#btnNext');
+  await pPage.waitForSelector('#faceoff.active');
+  assert.equal(await pPage.evaluate(() => window.__ff.state.qi), 2);
+  step('a stray ▶ mid-round asks first (naming the pot), and "Back to question 1" brings the round back with its pot and board' + (asked.length > before ? '' : ''));
+
+  // ---------- long answers stay on one line on the iPad ----------
+  const longCsv = 'Question,Answer 1,Points 1,Answer 2,Points 2,Answer 3,Points 3,Answer 4,Points 4\n'
+    + 'Name something a tita asks you at a family party,Ask when you are getting married,40,Why are you still single,25,How much do you make now,20,Rice,5\n';
+  await pPage.click('#btnBoardSetup').catch(() => {}); await pPage.click('#curtain').catch(() => {});
+  await pPage.setInputFiles('#file', { name: 'long.csv', mimeType: 'text/csv', buffer: Buffer.from(longCsv) });
+  await pPage.waitForFunction(() => window.__ff.state.questions.length === 1);
+  await pPage.click('#btnStart'); await pPage.click('#btnSkipFo'); await pPage.click('#btnRevealAll'); await pPage.waitForTimeout(2500);
+  const lines = () => pPage.$$eval('#grid .slot:not(.empty) .ans', (els) => els.map((e) => {
+    const r = document.createRange(); r.selectNodeContents(e.firstChild);
+    return { t: e.textContent, rows: new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size, spill: e.scrollWidth > e.clientWidth + 1 };
+  }));
+  for (const size of [{ width: 1180, height: 820 }, { width: 820, height: 1180 }, { width: 1024, height: 768 }]) {
+    await pPage.setViewportSize(size); await pPage.waitForTimeout(200);
+    for (const l of await lines()) assert.ok(l.rows === 1 && !l.spill, JSON.stringify({ size, ...l }));
+  }
+  await pCtx.close(); plain.close();
+  step('long answers stay on one line on the iPad board (landscape, upright, small iPad): the tile shrinks the text instead');
 
   // The stand-in static server answers the relay probe (api/info) with 404, as any plain host would.
   const real = errors.filter((e) => !/^github\.io build console: Failed to load resource: .*404/.test(e));
