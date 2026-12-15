@@ -11,7 +11,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
-import { Rooms, LIMITS } from '../shared/room.js';
+import { Rooms, LIMITS, MISSES, addMiss, tooManyMisses } from '../shared/room.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 8090);
@@ -69,10 +69,13 @@ export function createServer({ log = console.log } = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: LIMITS.backup + 64 * 1024 });
   server.on('upgrade', (req, socket, head) => {
     if (new URL(req.url, 'http://x').pathname !== '/ws') { socket.destroy(); return; }
-    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws));
+    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });
 
-  wss.on('connection', (ws) => {
+  // Wrong codes per address (behind the tunnel, the visitor's address is in cf-connecting-ip).
+  const misses = new Map();
+  wss.on('connection', (ws, req) => {
+    const ip = String((req && req.headers['cf-connecting-ip']) || (req && req.socket.remoteAddress) || '');
     let room = null;
     const conn = {
       role: null,
@@ -87,8 +90,9 @@ export function createServer({ log = console.log } = {}) {
       try { msg = JSON.parse(raw); } catch (e) { return conn.send({ t: 'error', reason: 'bad' }); }
       if (!msg || typeof msg !== 'object') return;
       if (!room) {
+        if (tooManyMisses(misses.get(ip))) { conn.send({ t: 'error', reason: 'slow' }); return; }
         room = rooms.get(msg.code);
-        if (!room) { conn.send({ t: 'error', reason: 'nocode' }); return; }
+        if (!room) { misses.set(ip, addMiss(misses.get(ip))); conn.send({ t: 'error', reason: 'nocode' }); return; }
         if (!room.join(conn, msg)) room = null;
         return;
       }
@@ -105,6 +109,7 @@ export function createServer({ log = console.log } = {}) {
       try { ws.ping(); } catch (e) { /* closing */ }
     }
     rooms.sweep();
+    for (const [ip, m] of misses) if (Date.now() - m.since >= MISSES.windowMs) misses.delete(ip);
   }, 15000);
   server.on('close', () => clearInterval(beat));
 

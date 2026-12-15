@@ -16,7 +16,8 @@
 //                { t: 'view', view } · { t: 'photo', team, data } · { t: 'host', online }
 //   room → iPad: { t: 'joined', role: 'host', code, key, backup: summary | null }
 //                { t: 'backup', state, photos }   the answer to 'resume'
-//   room → any:  { t: 'error', reason }           reason: 'taken' | 'bad' | 'big'
+//   room → any:  { t: 'error', reason }           reason: 'taken' | 'nocode' | 'slow' | 'bad' | 'big'
+//                                                 'slow': this address tried too many codes that don't exist
 //
 // The room never sees an unrevealed answer: the iPad builds `view` from what the
 // players have already been shown.
@@ -25,6 +26,19 @@ export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';   // no I or O, and no 
 export const CODE_LENGTH = 4;
 export const IDLE_MS = 12 * 60 * 60 * 1000;                // a room nobody has touched for 12 hours is dropped
 export const LIMITS = { view: 16 * 1024, photo: 320 * 1024, backup: 512 * 1024 };   // a photo is a ~1024px JPEG data: URL
+
+// Wrong codes one address may try per hour. A whole house shares one address, so this leaves room
+// for a party's worth of typos and expired TV rooms; someone guessing codes to watch other games
+// still runs into it long before finding one (331,776 codes, a few live at once).
+export const MISSES = { max: 60, windowMs: 60 * 60 * 1000 };
+
+// One address's wrong codes as { n, since }: a fixed window that starts at its first miss.
+export function addMiss(entry, now = Date.now()) {
+  return entry && now - entry.since < MISSES.windowMs ? { n: entry.n + 1, since: entry.since } : { n: 1, since: now };
+}
+export function tooManyMisses(entry, now = Date.now()) {
+  return !!entry && now - entry.since < MISSES.windowMs && entry.n >= MISSES.max;
+}
 
 export function newCode(random = Math.random) {
   let c = '';
@@ -106,6 +120,8 @@ export class Room {
     }
   }
 
+  // Returns true when this cleared the team photos: once a finished game's room has nobody left
+  // in it, the photos go, so a code seen later can't show them to anyone.
   leave(conn) {
     if (conn === this.host) {
       this.host = null;
@@ -113,6 +129,11 @@ export class Room {
     }
     this.tvs.delete(conn);
     this.touch();
+    if (this.empty && this.view && this.view.phase === 'end' && (this.photos[0] || this.photos[1])) {
+      this.photos = [null, null];
+      return true;
+    }
+    return false;
   }
 
   toTvs(msg) {

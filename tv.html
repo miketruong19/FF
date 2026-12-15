@@ -352,6 +352,7 @@ function onMessage(m) {
     prev = null;                 // a fresh start: draw it, don't animate it
     view = m.view; draw(); return;
   }
+  if (m.t === 'error' && m.reason === 'slow') { $('wHow').textContent = 'Too many wrong codes from this network. Trying again…'; return; }
   if (m.t === 'error' && m.reason === 'nocode') { if (ws) { ws.onclose = null; ws.close(); ws = null; } newRoom(); return; }
   if (m.t === 'host') { hostOnline = m.online; everHost = everHost || m.online; draw(); return; }
   if (m.t === 'photo') { photos[m.team] = m.data; if (view && view.phase === 'end') draw(); else showPhotos(); return; }
