@@ -8,6 +8,7 @@
 import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
@@ -23,6 +24,8 @@ const FILES = {
   '/index.html': 'index.html',
   '/tv': 'tv.html',
   '/tv.html': 'tv.html',
+  '/app.js': 'app.js',
+  '/tv.js': 'tv.js',
   '/sw.js': 'sw.js',
   '/manifest.webmanifest': 'manifest.webmanifest',
   '/xlsx.mini.min.js': 'xlsx.mini.min.js',
@@ -33,6 +36,10 @@ const FILES = {
   '/christmas.csv': 'christmas.csv',
   '/sample-questions.csv': 'sample-questions.csv',
 };
+// The same headers Cloudflare sends from _headers (its "/*" block), so a local game runs under the
+// same rules as the live one.
+const HEADERS = Object.fromEntries(readFileSync(path.join(ROOT, '_headers'), 'utf8').split(/\r?\n/)
+  .filter((l) => /^\s+[\w-]+:\s/.test(l)).map((l) => { const i = l.indexOf(':'); return [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }));
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.csv': 'text/csv; charset=utf-8',
   '.webmanifest': 'application/manifest+json',
@@ -58,7 +65,7 @@ export function createServer({ log = console.log } = {}) {
       if (!file || (req.method !== 'GET' && req.method !== 'HEAD')) return send(404, 'Not found', 'text/plain; charset=utf-8');
       const body = await readFile(path.join(ROOT, file));
       // The app's own service worker decides caching; the browser cache always revalidates.
-      res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+      res.writeHead(200, { ...HEADERS, 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
       res.end(req.method === 'HEAD' ? undefined : body);
     } catch (e) {
       log('error ' + req.method + ' ' + url.pathname + ': ' + e.message);

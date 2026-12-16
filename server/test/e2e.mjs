@@ -40,6 +40,8 @@ async function context(kind) {
     : { viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true };
   const ctx = await browser.newContext(opts);
   await ctx.addInitScript(() => { window.__ffFast = true; });
+  // A blocked script, style, picture or socket would otherwise fail quietly.
+  await ctx.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => console.error('CSP blocked ' + e.violatedDirective + ' ' + e.blockedURI)));
   return ctx;
 }
 async function open(ctx, url, label) {
@@ -126,7 +128,7 @@ try {
   const gate = await gateIpad(ipad);
   await ipad.goto(base + '/', { waitUntil: 'networkidle' });
   await ipad.waitForSelector('#tvCard:not([hidden])');
-  await ipad.fill('#nameA', 'Sambranos'); await ipad.fill('#nameB', 'In-laws');
+  await ipad.fill('#nameA', 'Team Tinsel'); await ipad.fill('#nameB', 'In-laws');
   await ipad.locator('[data-photo-input="0"]').setInputFiles(await photoFile(ipad));
   await ipad.waitForFunction(() => document.querySelector('[data-photo-pick="0"]').textContent === 'Change photo');
   await ipad.fill('#tvCode', code.toLowerCase());
@@ -273,7 +275,7 @@ try {
   await ipadB.click('#btnStart');
   await tvB.waitForSelector('#faceoff.active');
   assert.equal(await tvB.textContent('#faceoff .zone.t0 .name'), 'Cousins');
-  assert.equal(await tv.textContent('.team.t0 .name'), 'Sambranos');
+  assert.equal(await tv.textContent('.team.t0 .name'), 'Team Tinsel');
   assert.equal(await tvB.$eval('#faceoff img[data-photo="0"]', (e) => e.hidden), true, 'room B has no photo from room A');
   await shot(tvB, 'tv-7-second-room');
   await ipadBCtx.close(); await tvBCtx.close();
@@ -288,7 +290,7 @@ try {
   const freshCtx = await context('ipad');
   const fresh = await open(freshCtx, base + '/' + hash, 'fresh');
   await fresh.waitForSelector('#tvResume:not([hidden])');
-  assert.ok((await fresh.textContent('#tvResumeInfo')).includes('Sambranos'));
+  assert.ok((await fresh.textContent('#tvResumeInfo')).includes('Team Tinsel'));
   await shot(fresh, 'ipad-4-resume');
   await fresh.click('#btnTvResume');
   await fresh.waitForTimeout(1500);
@@ -543,8 +545,64 @@ try {
     step('a stranger took the code first: the real iPad is told to press N on the TV; N asks once, N again gives a new code, the stranger is cut off, and one stray N mid-game does nothing');
   }
 
+  // ---------- an upright iPad: the team bar keeps both names whole ----------
+  {
+    const uTvCtx = await context('tv');
+    const uTv = await open(uTvCtx, base + '/tv', 'tv (upright)');
+    const uCode = await tvCode(uTv);
+    const uCtx = await browser.newContext({ viewport: { width: 744, height: 1133 }, isMobile: true, hasTouch: true });   // an iPad mini, upright
+    await uCtx.addInitScript(() => { window.__ffFast = true; });
+    const u = await uCtx.newPage(); u.on('pageerror', (e) => errors.push('upright: ' + e.message)); u.on('dialog', (d) => d.accept());
+    await u.goto(base + '/', { waitUntil: 'networkidle' });
+    await u.fill('#nameA', 'Team Parol'); await u.fill('#nameB', 'Bánh Chưng Champions');
+    await u.fill('#tvCode', uCode); await u.click('#btnTvJoin'); await u.waitForSelector('body.console');
+    await u.click('#btnStart'); await u.click('#btnArm');
+    await uTv.waitForSelector('#faceoff .zone.armed');
+    await u.locator('.zone[data-side="1"]').dispatchEvent('pointerdown');
+    await showAnswers(u);
+    await judge(u, 0);
+    await u.click('#bStatus [data-act="play"]');
+    await u.waitForSelector('.b-bottom .team.t1.control');
+    const bar = await u.$$eval('.b-bottom .team', (ts) => ts.map((t) => ({
+      name: t.querySelector('.nm').textContent,
+      // Whole: the name and the ▶ end inside the box, so no "…" is drawn.
+      whole: [...t.querySelector('.tname').children].every((c) => !c.offsetParent || c.getBoundingClientRect().right <= t.querySelector('.tname').getBoundingClientRect().right + 0.5),
+      tag: t.classList.contains('control') ? t.querySelector('.ctl').innerText : '', give: t.querySelector('.give').innerText })));
+    assert.deepEqual(bar, [
+      { name: 'Team Parol', whole: true, tag: '', give: 'Give pot' },
+      { name: 'Bánh Chưng Champions', whole: true, tag: '▶', give: 'Give pot' },
+    ]);
+    await shot(u, 'ipad-upright-bar');
+    await uCtx.close(); await uTvCtx.close();
+    step('an upright iPad mini: both team names stay whole (shrunk if need be), control is ▶ and the buttons say Give pot in each team’s own box');
+  }
+
+  // ---------- the security headers (from _headers), and the service worker under them ----------
+  {
+    for (const p of ['/', '/tv', '/app.js', '/tv.js', '/sw.js', '/christmas.csv']) {
+      const h = (await fetch(base + p)).headers;
+      assert.match(h.get('content-security-policy') || '', /script-src 'self';.*frame-ancestors 'none'/, p);
+      assert.equal(h.get('x-frame-options'), 'DENY', p);
+      assert.equal(h.get('x-content-type-options'), 'nosniff', p);
+      assert.equal(h.get('referrer-policy'), 'no-referrer', p);
+      assert.match(h.get('strict-transport-security') || '', /max-age=\d{7,}/, p);
+    }
+    for (const f of ['index.html', 'tv.html']) assert.ok(!/<script>/.test(await readFile(path.join(ROOT, f), 'utf8')), f + ' has an inline script');
+    // The service worker registers on https or localhost: there it saves app.js, and offline the game still opens.
+    const swCtx = await context('ipad');
+    const sw = await open(swCtx, base.replace('127.0.0.1', 'localhost') + '/', 'ipad (offline)');
+    await sw.evaluate(() => navigator.serviceWorker.ready);
+    await sw.waitForFunction(async () => !!(await caches.match('./app.js')));
+    await swCtx.setOffline(true);
+    await sw.reload({ waitUntil: 'load' });
+    await sw.waitForFunction(() => window.__ff && window.__ff.state && document.getElementById('btnStart'));
+    await swCtx.setOffline(false); await swCtx.close();
+    step('every page and file carries the CSP (scripts from this site only, no framing), nosniff, no-referrer and HSTS; neither page has an inline script; the service worker saves app.js and the game opens offline');
+  }
+
   // The stand-in static server answers the relay probe (api/info) with 404, as any plain host would.
-  const real = errors.filter((e) => !/^github\.io build console: Failed to load resource: .*404/.test(e));
+  // Offline, the page's probe for the TV relay fails, as it should.
+  const real = errors.filter((e) => !/^github\.io build console: Failed to load resource: .*404/.test(e) && !/^ipad \(offline\) console: .*ERR_INTERNET_DISCONNECTED/.test(e));
   assert.deepEqual(real, []);
   step('no page errors');
   console.log(`\n${results.length} checks passed`);
