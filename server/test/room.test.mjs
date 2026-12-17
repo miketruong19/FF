@@ -73,12 +73,12 @@ test('Resume: the backup comes back with a summary first', () => {
   const r = room(), ipad = conn();
   r.join(ipad, { t: 'host' });
   const key = last(ipad).key;
-  const state = { teams: [{ name: 'Sambranos', score: 120 }, { name: 'In-laws', score: 80 }], qi: 4, phase: 'board', questions: [{}, {}, {}, {}, {}, {}] };
+  const state = { teams: [{ name: 'Team Tinsel', score: 120 }, { name: 'In-laws', score: 80 }], qi: 4, phase: 'board', questions: [{}, {}, {}, {}, {}, {}] };
   r.receive(ipad, { t: 'backup', state });
   r.leave(ipad);
   const fresh = conn();
   r.join(fresh, { t: 'host', key });
-  assert.deepEqual(last(fresh).backup, { teams: ['Sambranos', 'In-laws'], scores: [120, 80], question: 5, questions: 6, phase: 'board' });
+  assert.deepEqual(last(fresh).backup, { teams: ['Team Tinsel', 'In-laws'], scores: [120, 80], question: 5, questions: 6, phase: 'board' });
   r.receive(fresh, { t: 'resume' });
   assert.deepEqual(last(fresh).state, state);
 });

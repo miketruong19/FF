@@ -1,0 +1,10 @@
+# Sent with every page and file of the game (Cloudflare reads this; the Node relay in server/ too).
+# The scripts are files of their own (app.js, tv.js), so no inline script is allowed. Styles stay
+# inline. Photos are data: and blob: pictures, sounds are made in the page, and the only connection
+# is back to this site (the TV room's socket).
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' wss://ff.eventurelog.ca; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Strict-Transport-Security: max-age=31536000
