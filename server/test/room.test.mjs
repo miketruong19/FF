@@ -2,7 +2,7 @@
 // sent, Resume, and dropping idle rooms.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Room, Rooms, newCode, normalCode, CODE_ALPHABET, IDLE_MS, MISSES, addMiss, tooManyMisses } from '../../shared/room.js';
+import { Room, Rooms, newCode, normalCode, CODE_ALPHABET, IDLE_MS, MISSES, NEW_ROOMS, addMiss, tooManyMisses, tooManyRooms } from '../../shared/room.js';
 import { WebSocket } from 'ws';
 import { createServer } from '../server.js';
 
@@ -153,5 +153,27 @@ test('the relay says "slow" after 60 wrong codes, even for a real room', async (
   for (let i = 0; i < MISSES.max; i++) assert.equal((await ask({ t: 'tv', code: wrong })).reason, 'nocode');
   assert.equal((await ask({ t: 'tv', code: wrong })).reason, 'slow');
   assert.equal((await ask({ t: 'tv', code: real.code })).reason, 'slow');
+  await new Promise((ok) => server.close(ok));
+});
+
+test('new rooms: 20 an hour per address, then the window starts again', () => {
+  let e = null;
+  for (let i = 0; i < NEW_ROOMS.max - 1; i++) e = addMiss(e, 1000);
+  assert.equal(tooManyRooms(e, 1000), false);
+  e = addMiss(e, 2000);
+  assert.equal(tooManyRooms(e, 2000), true);
+  assert.equal(tooManyRooms(e, 1000 + NEW_ROOMS.windowMs), false);
+});
+
+test('the relay answers 429 after 20 new rooms from one address, and other addresses still get rooms', async () => {
+  const { server } = createServer();
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const make = (ip) => fetch(base + '/api/rooms', { method: 'POST', headers: { 'cf-connecting-ip': ip } });
+  for (let i = 0; i < NEW_ROOMS.max; i++) assert.equal((await make('203.0.113.7')).status, 201);
+  const over = await make('203.0.113.7');
+  assert.equal(over.status, 429);
+  assert.deepEqual(await over.json(), { error: 'slow' });
+  assert.equal((await make('203.0.113.8')).status, 201, 'another network is not affected');
   await new Promise((ok) => server.close(ok));
 });

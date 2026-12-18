@@ -23,6 +23,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/api/info' && request.method === 'GET') return json({ ff: true });
     if (url.pathname === '/api/rooms' && request.method === 'POST') {
+      if (!(await guard(env).newRoom(request.headers.get('cf-connecting-ip') || ''))) return json({ error: 'slow' }, 429);
       // A fresh 4-letter code, skipping any that a live room still holds.
       for (let tries = 0; tries < 12; tries++) {
         const code = newCode();

@@ -1,7 +1,7 @@
 // Service worker: keeps a copy of the app so it works with no network.
 // Strategy: try the network first (so updates show right away). If it fails, or hasn't answered in
 // SLOW_MS (one bar of Wi-Fi in a basement), use the saved copy; a late answer still updates the cache.
-const CACHE = 'family-feud-v19';
+const CACHE = 'family-feud-v20';
 const SLOW_MS = 3000;
 // './' is the app on every host; Cloudflare redirects /index.html to /, so it isn't listed separately.
 const FILES = ['./', './app.js', './xlsx.mini.min.js', './manifest.webmanifest',

@@ -31,6 +31,10 @@ export const LIMITS = { view: 16 * 1024, photo: 320 * 1024, backup: 512 * 1024 }
 // for a party's worth of typos and expired TV rooms; someone guessing codes to watch other games
 // still runs into it long before finding one (331,776 codes, a few live at once).
 export const MISSES = { max: 60, windowMs: 60 * 60 * 1000 };
+// New rooms one address may make per hour. A party opens a handful (a TV, a reload, N for a new
+// code); a script asking for thousands would use up the free plan's daily requests and hold codes
+// for 12 hours, so it gets 'slow' after this many.
+export const NEW_ROOMS = { max: 20, windowMs: MISSES.windowMs };
 
 // One address's wrong codes as { n, since }: a fixed window that starts at its first miss.
 export function addMiss(entry, now = Date.now()) {
@@ -38,6 +42,10 @@ export function addMiss(entry, now = Date.now()) {
 }
 export function tooManyMisses(entry, now = Date.now()) {
   return !!entry && now - entry.since < MISSES.windowMs && entry.n >= MISSES.max;
+}
+// The same count, kept apart, for rooms made: addMiss counts them (both windows are an hour).
+export function tooManyRooms(entry, now = Date.now()) {
+  return !!entry && now - entry.since < NEW_ROOMS.windowMs && entry.n >= NEW_ROOMS.max;
 }
 
 export function newCode(random = Math.random) {

@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
-import { Rooms, LIMITS, MISSES, addMiss, tooManyMisses } from '../shared/room.js';
+import { Rooms, LIMITS, MISSES, addMiss, tooManyMisses, tooManyRooms } from '../shared/room.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 8090);
@@ -47,6 +47,9 @@ const TYPES = {
 
 export function createServer({ log = console.log } = {}) {
   const rooms = new Rooms({ makeKey: () => randomBytes(12).toString('base64url') });
+  // Rooms made per address (20 an hour, as on Cloudflare); wrong codes are counted further down.
+  const made = new Map();
+  const addressOf = (req) => String(req.headers['cf-connecting-ip'] || req.socket.remoteAddress || '');
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
@@ -57,6 +60,9 @@ export function createServer({ log = console.log } = {}) {
     try {
       if (url.pathname === '/api/info' && req.method === 'GET') return send(200, JSON.stringify({ ff: true }));
       if (url.pathname === '/api/rooms' && req.method === 'POST') {
+        const ip = addressOf(req);
+        if (tooManyRooms(made.get(ip))) return send(429, JSON.stringify({ error: 'slow' }));
+        made.set(ip, addMiss(made.get(ip)));
         const room = rooms.create();
         return room ? send(201, JSON.stringify({ code: room.code })) : send(503, JSON.stringify({ error: 'full' }));
       }
@@ -116,7 +122,7 @@ export function createServer({ log = console.log } = {}) {
       try { ws.ping(); } catch (e) { /* closing */ }
     }
     rooms.sweep();
-    for (const [ip, m] of misses) if (Date.now() - m.since >= MISSES.windowMs) misses.delete(ip);
+    for (const map of [misses, made]) for (const [ip, m] of map) if (Date.now() - m.since >= MISSES.windowMs) map.delete(ip);
   }, 15000);
   server.on('close', () => clearInterval(beat));
 
