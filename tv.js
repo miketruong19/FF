@@ -48,6 +48,12 @@ const Sound = (() => {
 async function newRoom() {
   try {
     const r = await fetch('/api/rooms', { method: 'POST' });
+    if (r.status === 429) {
+      // This network has made 20 rooms in the last hour: wait a minute rather than ask again at once.
+      $('wHow').textContent = 'Too many new codes from this network. Trying again in a minute…';
+      setTimeout(newRoom, 60000);
+      return;
+    }
     if (!r.ok) throw new Error('HTTP ' + r.status);
     code = (await r.json()).code;
     history.replaceState(null, '', '/tv#' + code);
