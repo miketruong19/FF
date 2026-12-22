@@ -38,6 +38,7 @@ const Sound = (() => {
     buzz: safe((c, t) => { const f = t === 0 ? 587 : 784; tone(c, { f, d: .4, type: 'square', v: .09, hold: true }); tone(c, { f: f * 2, d: .4, v: .05, hold: true }); }),
     ding: safe((c, top) => { const bell = (f, t) => { tone(c, { f, t, d: 1.4, v: .22 }); tone(c, { f: f * 2, t, d: .7, v: .07 }); tone(c, { f: f * 3, t, d: .35, v: .03 }); }; bell(1318.5, 0); if (top) bell(1760, .16); }),
     tick: safe((c, go) => tone(c, go ? { f: 1046, d: .35, type: 'triangle', v: .18 } : { f: 660, d: .12, type: 'triangle', v: .12 })),
+    timeUp: safe((c) => { tone(c, { f: 330, d: .3, type: 'square', v: .1, hold: true }); tone(c, { f: 220, t: .32, d: .8, type: 'square', v: .1, hold: true }); }),
     strike: safe((c) => { tone(c, { f: 118, d: .9, type: 'sawtooth', v: .16, hold: true }); tone(c, { f: 124, d: .9, type: 'square', v: .08, hold: true }); }),
     roll: safe((c) => { for (let t = 0; t < 1.4; t += .045) hit(c, t, .05, .03 + .22 * (t / 1.4)); }),
     fanfare: safe((c) => { [523, 659, 784, 1047].forEach((f, i) => tone(c, { f, t: i * .12, d: i === 3 ? .7 : .22, type: 'triangle', v: .16 })); }),
@@ -84,7 +85,7 @@ function connect() {
 let askedAt = 0;
 function freshRoom() {
   if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} ws = null; }
-  live = hostOnline = false; code = null; view = prev = null; photos[0] = photos[1] = null; askedAt = 0;
+  live = hostOnline = false; code = null; view = prev = clock = null; photos[0] = photos[1] = null; askedAt = 0;
   draw(); newRoom();
 }
 function wantFresh() {
@@ -101,19 +102,51 @@ function onMessage(m) {
     live = true; tries = 0; hostOnline = m.hostOnline; everHost = everHost || hostOnline;
     photos[0] = m.photos[0]; photos[1] = m.photos[1];
     prev = null;                 // a fresh start: draw it, don't animate it
-    view = m.view; draw(); return;
+    view = m.view; setClock(m.age); draw(); return;
   }
   if (m.t === 'error' && m.reason === 'slow') { $('wHow').textContent = 'Too many wrong codes from this network. Trying again…'; return; }
   if (m.t === 'error' && m.reason === 'nocode') { if (ws) { ws.onclose = null; ws.close(); ws = null; } newRoom(); return; }
   if (m.t === 'host') { hostOnline = m.online; everHost = everHost || m.online; draw(); return; }
   if (m.t === 'photo') { photos[m.team] = m.data; if (view && view.phase === 'end') draw(); else showPhotos(); return; }
-  if (m.t === 'view') { prev = view; view = m.view; draw(); }
+  if (m.t === 'view') { prev = view; view = m.view; setClock(0); draw(); }
 }
 setInterval(() => {
   if (!ws || ws.readyState !== 1) return;
   if (Date.now() - heardAt > 25000) { ws.close(); return; }
   ws.send('{"t":"ping"}');
 }, 10000);
+
+// ---------- the answer timer ----------
+// The iPad says how long is left when a countdown starts, stops or restarts; this screen counts by
+// itself in between. A TV that joins late gets the last snapshot with its age, and takes that off.
+let clock = null, buzzedClock = null, timeUpTimer = null;
+function setClock(age) {
+  const t = view && view.timer;
+  clock = t ? { n: num(t.n), paused: !!t.paused, run: !!t.run, left: num(t.left), at: Date.now() - (t.run ? num(age) : 0) } : null;
+  if (age) buzzedClock = clock && clockLeft() <= 0 ? clock.n : buzzedClock;   // ran out before this TV was here
+}
+const clockLeft = () => clock.left - (clock.run ? Date.now() - clock.at : 0);
+function paintClock() {
+  const left = clock ? clockLeft() : 0, up = !!clock && left <= 0;
+  document.querySelectorAll('.clk').forEach((el) => {
+    el.hidden = !clock;
+    if (!clock) return;
+    el.classList.toggle('low', !up && left <= 5000); el.classList.toggle('up', up); el.classList.toggle('still', clock.paused);
+    const n = up ? '0' : String(Math.ceil(left / 1000)), b = el.querySelector('b'), s = el.querySelector('span');
+    if (b.textContent !== n) b.textContent = n;
+    const word = up ? 'TIME’S UP' : clock.paused ? 'PAUSED' : 'SECONDS';
+    if (s.textContent !== word) s.textContent = word;
+  });
+  const f = $('timeUp');
+  if (!up) { f.classList.remove('on'); return; }
+  if (!clock.run || buzzedClock === clock.n) return;
+  buzzedClock = clock.n;
+  if (left < -1500) return;
+  Sound.timeUp();
+  f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  clearTimeout(timeUpTimer); timeUpTimer = setTimeout(() => f.classList.remove('on'), 1800);
+}
+setInterval(paintClock, 100);
 
 // ---------- drawing ----------
 const tname = (t) => (view && view.teams && view.teams[t] && view.teams[t].name) || (t ? 'Team B' : 'Team A');
@@ -191,7 +224,7 @@ function names() {
   document.querySelectorAll('[data-score]').forEach((el) => { el.textContent = view && view.teams ? view.teams[Number(el.dataset.score)].score : 0; });
 }
 // Every redraw refits the text to the screen it ends on.
-function draw() { document.body.classList.toggle('xmas', !!(view && view.xmas)); drawScreen(); fitAll(); }
+function draw() { document.body.classList.toggle('xmas', !!(view && view.xmas)); drawScreen(); paintClock(); fitAll(); }
 function drawScreen() {
   tag(); showPhotos();
   const v = view;

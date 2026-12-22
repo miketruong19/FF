@@ -12,7 +12,8 @@
 //                { t: 'backup', state }           the iPad's whole game, for Resume
 //                { t: 'resume' }                  asks for that backup back
 //   either:      { t: 'ping' } → { t: 'pong' }    so a dead line is noticed
-//   room → TV:   { t: 'joined', role: 'tv', code, hostOnline, view, photos }
+//   room → TV:   { t: 'joined', role: 'tv', code, hostOnline, view, age, photos }   age: ms since that view came in,
+//                                                so a late TV's answer timer shows the right time
 //                { t: 'view', view } · { t: 'photo', team, data } · { t: 'host', online }
 //   room → iPad: { t: 'joined', role: 'host', code, key, backup: summary | null }
 //                { t: 'backup', state, photos }   the answer to 'resume'
@@ -70,6 +71,7 @@ export class Room {
     this.host = null;           // the connected iPad, if any
     this.tvs = new Set();
     this.view = null;
+    this.viewAt = 0;            // when it came in
     this.photos = [null, null];
     this.backup = null;         // { state, summary }
     this.touched = now();
@@ -85,7 +87,7 @@ export class Room {
     if (msg.t === 'tv') {
       conn.role = 'tv';
       this.tvs.add(conn);
-      conn.send({ t: 'joined', role: 'tv', code: this.code, hostOnline: !!this.host, view: this.view, photos: this.photos });
+      conn.send({ t: 'joined', role: 'tv', code: this.code, hostOnline: !!this.host, view: this.view, age: this.view && this.viewAt ? Math.max(0, this.now() - this.viewAt) : 0, photos: this.photos });
       return true;
     }
     if (msg.t === 'host') {
@@ -112,7 +114,7 @@ export class Room {
     this.touch();
     if (msg.t === 'view') {
       if (!msg.view || typeof msg.view !== 'object' || size(msg.view) > LIMITS.view) return conn.send({ t: 'error', reason: 'big' });
-      this.view = msg.view;
+      this.view = msg.view; this.viewAt = this.now();
       this.toTvs({ t: 'view', view: msg.view });
     } else if (msg.t === 'photo') {
       const team = msg.team === 1 ? 1 : 0;

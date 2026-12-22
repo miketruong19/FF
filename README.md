@@ -149,4 +149,8 @@ Rows whose points total more than 100 are skipped. Rows not in descending order 
    Tap it again to go further back. The list clears when you move to another question.
    **◀ / ▶** in the middle of a round (anything revealed, struck or buzzed, pot not yet given) asks first, and **↶ Back to question N** on the next screen brings the round back.
 8. **GM view** (top-right pill) shows every answer. Anything revealed or struck there plays with animation and sound when you switch back.
-9. **Sound**: game-show style sounds made in code (not the TV show's). Toggle with the Sound button. If the iPad is silent, check its volume and silent switch.
+9. **Timer**: whoever has to answer gets 30 seconds. It starts when the question shows, and starts over for the player who
+   buzzed, for each answer after that, and for the steal. It stands still while an answer is being checked. At zero there is a
+   buzzer and *Time's up!*, and that is all: no strike, no points. The GM decides. **❚❚** pauses it and **↻** starts it over;
+   Setup → **⏱ 30-second timer** turns it off. In TV mode the TV counts down too.
+10. **Sound**: game-show style sounds made in code (not the TV show's). Toggle with the Sound button. If the iPad is silent, check its volume and silent switch.
