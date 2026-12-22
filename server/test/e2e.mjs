@@ -577,6 +577,33 @@ try {
     step('an upright iPad mini: both team names stay whole (shrunk if need be), control is ▶ and the buttons say Give pot in each team’s own box');
   }
 
+  // ---------- a host that isn't the game's own page sends markup where numbers go ----------
+  {
+    const fCtx = await context('tv'); const f = await open(fCtx, base + '/tv', 'tv (forged)');
+    const fCode = await tvCode(f);
+    const forged = new WebSocket(`${wsBase}/ws?code=${fCode}`);
+    await new Promise((res) => forged.on('open', res));
+    forged.send(JSON.stringify({ t: 'host', code: fCode }));
+    const bad = (n) => n + '<b class="forged">not a number</b>';
+    const send = (view) => forged.send(JSON.stringify({ t: 'view', view }));
+    const teams = [{ name: 'Reds', score: bad(120) }, { name: 'Blues', score: bad(80) }];
+    const round = { teams, qn: bad(3), qs: bad(20), mult: 1, n: 4, q: 'Name a fruit', shown: [], strikes: 0, pot: bad(10), fo: { stage: 'idle' } };
+    const clean = async (id, says) => {
+      await f.waitForFunction((x) => document.getElementById(x).classList.contains('active'), id);
+      await shot(f, 'forged-' + id);
+      assert.equal(await f.locator('.forged').count(), 0, id + ' drew the sender’s markup');
+      if (says) assert.equal(await f.textContent(says[0]), says[1]);
+    };
+    send({ phase: 'faceoff', ...round }); await clean('faceoff', ['#fQn', 'Question 0 of 0']);
+    send({ phase: 'board', ...round }); await clean('board', ['#bQn', 'Question 0 of 0']);
+    // The winner's screen with a photo is the one that writes the scores as HTML.
+    forged.send(JSON.stringify({ t: 'photo', team: 0, data: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' }));
+    send({ phase: 'end', teams: [{ name: 'Reds', score: '9<b class="forged">x</b>' }, { name: 'Blues', score: '1<b class="forged">x</b>' }] });
+    await clean('end', ['#cFinal', 'Reds 0·Blues 0']);
+    forged.close(); await fCtx.close();
+    step('a forged game: markup sent where the question number and scores go is never drawn on the TV');
+  }
+
   // ---------- the security headers (from _headers), and the service worker under them ----------
   {
     for (const p of ['/', '/tv', '/app.js', '/tv.js', '/sw.js', '/christmas.csv']) {
