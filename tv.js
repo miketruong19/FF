@@ -5,6 +5,8 @@
 // for changes between two snapshots it saw in a row, so a reconnect never replays them.
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// A number on its way into HTML: whatever drives the room can send anything where one belongs.
+const num = (n) => Number(n) || 0;
 const MAX = 8;
 let code = null, ws = null, live = false, hostOnline = false, view = null, prev = null, tries = 0, heardAt = 0, everHost = false;
 let builtFor = null;
@@ -216,12 +218,12 @@ function drawScreen() {
     if (champ) {
       for (const sel of ['#champ .bg', '#champ .pic']) { const im = document.querySelector(sel); if (im.getAttribute('src') !== photos[w]) im.src = photos[w]; }
       $('cWho').textContent = 'Winner: ' + tname(w) + '!';
-      $('cFinal').innerHTML = '<b>' + esc(tname(w)) + ' ' + v.teams[w].score + '</b><span>·</span>' + esc(tname(1 - w)) + ' ' + v.teams[1 - w].score;
+      $('cFinal').innerHTML = '<b>' + esc(tname(w)) + ' ' + num(v.teams[w].score) + '</b><span>·</span>' + esc(tname(1 - w)) + ' ' + num(v.teams[1 - w].score);
     }
     if (prev && prev.phase !== 'end') Sound.win();
     return;
   }
-  const qn = 'Question ' + v.qn + ' of ' + v.qs + (v.mult > 1 ? '<span class="mult">' + (v.mult === 2 ? 'DOUBLE' : 'TRIPLE') + ' POINTS</span>' : '');
+  const qn = 'Question ' + num(v.qn) + ' of ' + num(v.qs) + (v.mult > 1 ? '<span class="mult">' + (v.mult === 2 ? 'DOUBLE' : 'TRIPLE') + ' POINTS</span>' : '');
   if (v.phase === 'faceoff') { drawFaceoff(v, qn); return; }
   drawBoard(v, qn);
 }
