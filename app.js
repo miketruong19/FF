@@ -10,6 +10,7 @@ function defaultState() {
     questions: [], flags: [], sheetName: '',
     teams: [{ name: 'Team A', score: 0 }, { name: 'Team B', score: 0 }],
     qi: 0, phase: 'setup', round: null, gmView: false, qHidden: false, setupOpen: false, sound: true, xmas: false,
+    timer: true, clock: null,   // the 30-second answer timer: on or off, and the countdown under way (clockSync)
   };
 }
 function qMult(i) { const q = S.questions[i]; return q && q.mult ? q.mult : 1; }
@@ -243,6 +244,8 @@ function tvView() {
   v.fo = { stage: r.fo.stage, winner: r.fo.winner, lead: r.fo.lead, cd: r.fo.cd };
   v.steal = r.steal ? { team: r.steal.team, result: r.steal.result } : null;
   v.over = !!r.over; v.winner = r.over ? r.winner : null; v.msg = r.over ? r.msg : '';
+  // The time left as it stands now; the TV counts down by itself from there. publish() fills in `left`.
+  if (S.clock) v.timer = { n: S.clock.n, run: S.clock.end != null, paused: S.clock.paused, left: S.clock.left, end: S.clock.end };
   v.survey = busy; v.x = tvX; v.xn = tvXn; v.passed = !!r.passed;
   return v;
 }
@@ -324,8 +327,10 @@ const TV = (() => {
   function syncAll() { synced = true; lastView = ''; lastBackup = ''; publish(); sendPhotos(); backupSoon(0); }
   function publish() {
     if (state !== 'live' || offer) return;
-    const s = JSON.stringify({ t: 'view', view: tvView() });
-    if (s !== lastView && raw(s)) lastView = s;
+    const view = tvView(), same = JSON.stringify(view);   // compared by when the timer ends, not by the time left, which always differs
+    if (same === lastView) return;
+    if (view.timer) { view.timer.left = clockLeft(); delete view.timer.end; }
+    if (raw(JSON.stringify({ t: 'view', view }))) lastView = same;
   }
   function backupSoon(ms) {
     // While "Resume game" is on offer, this iPad's (empty) game must not overwrite the room's backup.
@@ -345,7 +350,7 @@ const TV = (() => {
   async function applyBackup(m) {
     if (!m.state) { toast('Nothing to resume yet.'); offer = null; paint(); return; }
     S = Object.assign(defaultState(), m.state);
-    S.gmView = false;
+    S.gmView = false; S.clock = null;   // whoever is answering gets a fresh 30 seconds
     if (S.round && S.round.fo && (S.round.fo.stage === 'armed' || S.round.fo.stage === 'countdown')) S.round.fo.stage = 'idle';
     builtFor = -1;
     save(); clearUndo();
@@ -407,6 +412,7 @@ const TV = (() => {
     resume() { if (!send({ t: 'resume' })) toast('Not connected to the TV right now.'); },
     // Called after anything on screen changes; several in one tick send one snapshot.
     changed() {
+      clockSync();
       if (offer && S.phase !== 'setup') { offer = null; paint(); syncAll(); }   // a new game started here instead of resuming
       if (queued || state !== 'live') return; queued = true; queueMicrotask(() => { queued = false; publish(); backupSoon(); }); },
     photo(t) { if (state === 'live') { sendPhoto(t); backupSoon(); } },
@@ -690,6 +696,8 @@ const Sound = (() => {
       const bell = (f, t) => { tone(c, { f, t, d: 1.4, v: .22 }); tone(c, { f: f * 2, t, d: .7, v: .07 }); tone(c, { f: f * 3, t, d: .35, v: .03 }); };
       bell(1318.5, 0); if (top) bell(1760, .16);
     }),
+    // Time's up: two falling notes, so nobody takes it for a strike.
+    timeUp: safe((c) => { tone(c, { f: 330, d: .3, type: 'square', v: .1, hold: true }); tone(c, { f: 220, t: .32, d: .8, type: 'square', v: .1, hold: true }); }),
     strike: safe((c) => { tone(c, { f: 118, d: .9, type: 'sawtooth', v: .16, hold: true }); tone(c, { f: 124, d: .9, type: 'square', v: .08, hold: true }); }),
     roll: safe((c, secs) => { for (let t = 0; t < secs; t += .045) hit(c, t, .05, .03 + .22 * (t / secs)); }),
     fanfare: safe((c) => { [523, 659, 784, 1047].forEach((f, i) => tone(c, { f, t: i * .12, d: i === 3 ? .7 : .22, type: 'triangle', v: .16 })); }),
@@ -705,8 +713,71 @@ function renderLook() {
   const b = $('btnXmas'); b.textContent = '🎄 Christmas look: ' + (S.xmas ? 'on' : 'off'); b.setAttribute('aria-pressed', String(!!S.xmas));
 }
 function toggleLook() { S.xmas = !S.xmas; save(); renderLook(); TV.changed(); }
+function renderTimerBtn() { const b = $('btnTimer'); b.textContent = '⏱ 30-second timer: ' + (S.timer ? 'on' : 'off'); b.setAttribute('aria-pressed', String(!!S.timer)); }
+function toggleTimer() { S.timer = !S.timer; save(); renderTimerBtn(); TV.changed(); }
 function toggleSound() { S.sound = !S.sound; save(); if (S.sound) { Sound.unlock(); Sound.ding(false); } renderSoundBtns(); }
 function renderSoundBtns() { document.querySelectorAll('.btn-sound').forEach((b) => { b.textContent = S.sound ? '🔊 Sound on' : '🔇 Sound off'; }); }
+
+// ---------- the answer timer ----------
+// 30 seconds for whoever has to answer: from the moment the question shows, then afresh for the
+// player who buzzed, for every answer after that, and for the steal. At zero it only says so: no
+// strike, no points, nothing revealed; the game master rules as always.
+// S.clock = { key, n, left, end, paused }. `end` is when it runs out (null while it stands still), so
+// an iPad that slept or reloaded shows the right time; `n` is new for every countdown, so each one
+// buzzes at most once on each screen.
+const CLOCK_MS = () => window.__ffTimerMs || 30000;   // tests only: a shorter one
+const LATE_MS = 1500;                                  // found out later than this (the iPad was asleep): no buzzer
+const clockLeft = () => (S.clock ? (S.clock.end == null ? S.clock.left : S.clock.end - Date.now()) : 0);
+// Who has to answer what, as text; a different text is a new countdown. Null when nobody has to.
+function turnKey() {
+  const r = S.round;
+  if (!S.timer || !r || !cur()) return null;
+  if (S.phase === 'faceoff' && r.fo.stage === 'armed') return S.qi + ' question';
+  if (S.phase !== 'board' && !(S.phase === 'faceoff' && r.fo.stage === 'buzzed')) return null;
+  const c = guessContext();
+  return c && [S.qi, c.kind, c.team, r.strikes, r.revealed.filter(Boolean).length].join(' ');
+}
+// It stands still while an answer is being checked ("Survey says…", a cover, the answer list) and in Setup.
+const clockHeld = () => busy || S.setupOpen || $('curtain').classList.contains('active') || $('gmPanel').classList.contains('active');
+function clockSync() {
+  const was = JSON.stringify(S.clock), key = turnKey();
+  if (!key) S.clock = null;
+  else {
+    if (!S.clock || S.clock.key !== key) startClock(key);
+    const c = S.clock, run = !c.paused && !clockHeld();
+    if (run && c.end == null) c.end = Date.now() + c.left;
+    else if (!run && c.end != null) { c.left = Math.max(0, c.end - Date.now()); c.end = null; }
+  }
+  if (JSON.stringify(S.clock) !== was) save();
+  paintClock();
+}
+function startClock(key) { S.clock = { key, n: Math.max(Date.now(), (S.clock ? S.clock.n : 0) + 1), left: CLOCK_MS(), end: null, paused: false }; }
+function pauseClock() { if (S.clock && clockLeft() > 0) { S.clock.paused = !S.clock.paused; TV.changed(); } }
+function restartClock() { if (S.clock) { startClock(S.clock.key); TV.changed(); } }
+let buzzedClock = 0, timeUpTimer = null;
+function paintClock() {
+  const c = S.clock, left = clockLeft(), up = !!c && left <= 0;
+  document.querySelectorAll('.clk').forEach((el) => {
+    el.hidden = !c;
+    if (!c) return;
+    el.classList.toggle('low', !up && left <= 5000); el.classList.toggle('up', up); el.classList.toggle('still', c.paused);
+    const text = up ? 'Time’s up' : String(Math.ceil(left / 1000)), b = el.querySelector('b');
+    if (b.textContent !== text) b.textContent = text;
+    const p = el.querySelector('[data-clk="pause"]'), label = c.paused ? 'Resume the timer' : 'Pause the timer';
+    if (!p) return;   // the cover shows only the number
+    p.disabled = up;
+    if (p.title !== label) { p.textContent = c.paused ? '▶' : '❚❚'; p.title = label; p.setAttribute('aria-label', label); }
+  });
+  if (!up || c.end == null || buzzedClock === c.n) return;
+  buzzedClock = c.n;
+  if (left < -LATE_MS) return;
+  Sound.timeUp();
+  if (consoleMode()) return;   // joined to a TV: the TV shows it
+  const f = $('timeUp'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  clearTimeout(timeUpTimer); timeUpTimer = setTimeout(() => f.classList.remove('on'), 1800);
+}
+setInterval(paintClock, 100);
+document.addEventListener('visibilitychange', paintClock);
 
 // ---------- face-off (buzz screen) ----------
 // The buzz screen only decides who answers first. After the buzz the game moves to the board,
@@ -816,6 +887,7 @@ function showGmPanel(c, sel) {
   $('gmList').innerHTML = q.answers.map((a, i) => '<button data-i="' + i + '" class="' + (S.round.revealed[i] ? 'done' : '') + '"' + (S.round.revealed[i] ? ' disabled' : '') + '><span>' + (i + 1) + '. ' + esc(a.text) + '</span><span class="p">' + a.points + '</span></button>').join('');
   selectGm(sel == null ? null : sel);
   $('gmPanel').classList.add('active');
+  TV.changed();
 }
 // Tapping an answer (or X) only selects it; nothing counts until Lock in.
 function selectGm(idx) {
@@ -828,7 +900,7 @@ function selectGm(idx) {
   else if (idx < 0) ok.textContent = 'Lock in: ' + $('gmMiss').textContent;
   else { const a = cur().answers[idx]; ok.textContent = 'Lock in: ' + a.text + ' (' + a.points + ')'; }
 }
-function closeGm() { $('gmPanel').classList.remove('active'); }
+function closeGm() { if (!$('gmPanel').classList.contains('active')) return; $('gmPanel').classList.remove('active'); TV.changed(); }
 function gmChoose(idx) {
   const c = pendingCtx; if (!c || idx == null) return;
   pendingCtx = null; gmSel = null; closeGm();
@@ -905,8 +977,9 @@ function curtain(msg, next, sub, back) {
   $('curtainIcon').textContent = toGm ? '🔒' : '👥';
   $('curtain').className = 'active ' + (toGm ? 'gm' : 'players') + (back ? ' can-back' : '');
   curtainNext = next;
+  TV.changed();
 }
-function hideCurtain() { $('curtain').className = ''; curtainNext = null; curtainBackFn = null; }
+function hideCurtain() { curtainNext = null; curtainBackFn = null; if ($('curtain').className) { $('curtain').className = ''; TV.changed(); } }
 
 // ---------- board ----------
 let builtFor = -1;
@@ -1171,7 +1244,7 @@ function render() {
   const onBoard = S.phase === 'board' && !S.setupOpen;
   $('gmToggle').style.display = onBoard && !consoleMode() ? 'block' : 'none';
   if (!onBoard) document.body.classList.remove('gm');
-  closeGm(); hideCurtain(); renderSoundBtns(); renderLook();
+  closeGm(); hideCurtain(); renderSoundBtns(); renderLook(); renderTimerBtn();
   if (S.phase === 'setup' || S.setupOpen) { $('setup').classList.add('active'); renderSetup(); }
   else if (S.phase === 'faceoff') { $('faceoff').classList.add('active'); renderFaceoff(); }
   else if (S.phase === 'end') { $('end').classList.add('active'); renderEnd(); }
@@ -1206,6 +1279,8 @@ function holdEnd() { clearTimeout(holdTimer); $('btnShowAnswers').classList.remo
 $('file').addEventListener('change', (e) => { if (e.target.files[0]) handleFile(e.target.files[0]); e.target.value = ''; });
 $('btnStart').addEventListener('click', startGame);
 $('btnXmas').addEventListener('click', toggleLook);
+$('btnTimer').addEventListener('click', toggleTimer);
+document.querySelectorAll('.clk').forEach((el) => el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) (b.dataset.clk === 'pause' ? pauseClock : restartClock)(); }));
 $('btnContinue').addEventListener('click', continueGame);
 $('btnAddQ').addEventListener('click', () => openEditor(-1));
 $('sets').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) loadBuiltIn(Number(b.dataset.set)); });

@@ -14,7 +14,7 @@ const randomKey = () => {
   return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 };
 // Each photo is its own key: one ~1024px JPEG per value stays well inside the storage limits.
-const SAVED = ['code', 'key', 'view', 'photo0', 'photo1', 'backup', 'touched'];
+const SAVED = ['code', 'key', 'view', 'viewAt', 'photo0', 'photo1', 'backup', 'touched'];
 
 export class FFRoom extends DurableObject {
   constructor(ctx, env) {
@@ -47,6 +47,7 @@ export class FFRoom extends DurableObject {
     const room = new Room(s.get('code'), { makeKey: randomKey });
     room.key = s.get('key') ?? null;
     room.view = s.get('view') ?? null;
+    room.viewAt = s.get('viewAt') ?? 0;
     room.photos = [s.get('photo0') ?? null, s.get('photo1') ?? null];
     room.backup = s.get('backup') ?? null;
     room.touched = s.get('touched') ?? Date.now();
@@ -64,7 +65,7 @@ export class FFRoom extends DurableObject {
   async save(room, what) {
     const v = { touched: room.touched };
     if (!what || what === 'join') v.key = room.key;
-    if (what === 'view') v.view = room.view;
+    if (what === 'view') { v.view = room.view; v.viewAt = room.viewAt; }
     if (what === 'backup') v.backup = room.backup;
     if (what === 'photo') { v.photo0 = room.photos[0]; v.photo1 = room.photos[1]; }
     await this.ctx.storage.put(v);

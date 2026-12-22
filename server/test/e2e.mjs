@@ -577,6 +577,126 @@ try {
     step('an upright iPad mini: both team names stay whole (shrunk if need be), control is ▶ and the buttons say Give pot in each team’s own box');
   }
 
+  // ---------- the answer timer ----------
+  {
+    const tCtx = await context('tv'); let t = await open(tCtx, base + '/tv', 'tv (timer)');
+    const tCode = await tvCode(t);
+    const gCtx = await context('ipad'); const g = await gCtx.newPage();
+    g.on('pageerror', (e) => errors.push('ipad (timer): ' + e.message)); g.on('dialog', (d) => d.accept());
+    const line = await gateIpad(g);
+    await g.goto(base + '/', { waitUntil: 'networkidle' });
+    assert.equal(await g.textContent('#btnTimer'), '⏱ 30-second timer: on', 'on by default');
+    await g.fill('#tvCode', tCode); await g.click('#btnTvJoin'); await g.waitForSelector('body.console');
+    const onTv = () => t.$$eval('.clk', (els) => { const e = els.find((x) => x.offsetParent); return e ? { n: Number(e.querySelector('b').textContent), word: e.querySelector('span').textContent } : null; });
+    const onPad = () => g.$$eval('.clk', (els) => { const e = els.find((x) => x.offsetParent); return e ? e.querySelector('b').textContent : null; });
+    const close = async (n, by = 1) => { const a = Number(await onPad()), b = (await onTv()).n; assert.ok(Math.abs(a - n) <= by && Math.abs(b - a) <= 1, `iPad ${a}, TV ${b}, expected about ${n}`); };
+    const set = (ms) => g.evaluate((x) => { window.__ffTimerMs = x; }, ms);
+    const clk = (what) => g.locator(`.clk:visible [data-clk="${what}"]`).click();
+    const sentViews = () => ipadSent.filter((f) => f.startsWith('{"t":"view"')).length;
+
+    await g.click('#btnStart'); await t.waitForSelector('#faceoff.active');
+    assert.equal(await onTv(), null, 'no timer before the question shows');
+    await g.click('#btnArm'); await t.waitForSelector('#faceoff .zone.armed');
+    await close(30);
+    await shot(t, 'timer-tv-faceoff'); await shot(g, 'timer-ipad-faceoff');
+    // Both count down by themselves: not one snapshot is sent for it.
+    const quiet = sentViews();
+    await g.waitForTimeout(3000);
+    await close(27);
+    assert.equal(sentViews(), quiet, 'the countdown sent snapshots');
+    await g.locator('.zone[data-side="0"]').dispatchEvent('pointerdown');
+    await g.waitForSelector('#cover.active'); await t.waitForSelector('#board.active');
+    await close(30);
+    assert.equal(await g.locator('#cover .clk button').count(), 0, 'nothing on the cover for a stray hand to pause');
+    await shot(g, 'timer-ipad-cover');
+    await showAnswers(g); await judge(g, 0);
+    await t.waitForFunction(() => document.getElementById('bStatus').textContent.includes('play or pass'));
+    assert.equal(await onTv(), null, 'nobody has to answer while the winner picks play or pass');
+    await g.click('#bStatus [data-act="play"]'); await g.waitForTimeout(2200);
+    await close(28);
+    await judge(g, 1); await close(30);                            // the next answer gets its own 30
+    // Pause, a TV that reloads, a TV that joins late, restart.
+    await g.waitForTimeout(1200);
+    await clk('pause'); const stood = await onPad();
+    await t.waitForFunction(() => [...document.querySelectorAll('.clk')].some((e) => e.offsetParent && e.textContent.includes('PAUSED')));
+    await g.waitForTimeout(1500);
+    assert.equal(await onPad(), stood); assert.equal(String((await onTv()).n), stood);
+    await shot(t, 'timer-tv-paused');
+    await t.reload({ waitUntil: 'networkidle' }); await t.waitForSelector('#board.active');
+    assert.equal(String((await onTv()).n), stood, 'a paused timer after a TV reload');
+    await clk('pause'); await g.waitForTimeout(3000);
+    await t.reload({ waitUntil: 'networkidle' }); await t.waitForSelector('#board.active');
+    assert.ok(Math.abs((await onTv()).n - Number(await onPad())) <= 1, 'a running timer after a TV reload');
+    assert.ok(Number(await onPad()) <= Number(stood) - 3);
+    await clk('restart'); await g.waitForTimeout(150); await close(30);
+    await shot(t, 'timer-tv-board'); await shot(g, 'timer-ipad-board');
+    // The iPad's line is down: the TV counts on. The iPad reloads: the same countdown goes on.
+    line.drop(); await g.waitForTimeout(2000);
+    assert.ok(Math.abs((await onTv()).n - Number(await onPad())) <= 1, 'the TV counts on without the iPad');
+    line.restore(); await g.reload({ waitUntil: 'networkidle' }); await g.waitForSelector('#board.active');
+    assert.ok(Number(await onPad()) < 29, 'a reload does not give a fresh 30');
+    await t.waitForFunction(() => !document.getElementById('tag').classList.contains('on'), null, { timeout: 20000 });
+    // Zero: says so on both, and changes nothing in the game.
+    const game = () => g.evaluate(() => { const s = window.__ff.state; return JSON.stringify([s.teams, s.phase, s.qi, { ...s.round }]); });
+    const noise = (page) => page.evaluate(() => { window.__buzzes = 0; const s = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (...a) { if (Math.abs(this.frequency.value - 330) < 1 || this.type === 'square') window.__buzzes++; return s.apply(this, a); }; });
+    await t.mouse.click(5, 5); await noise(t);
+    const beforeZero = await game();
+    await set(1200); await clk('restart');
+    await t.waitForSelector('#timeUp.on', { timeout: 4000 });
+    await shot(t, 'timer-tv-zero');
+    await g.waitForFunction(() => [...document.querySelectorAll('.clk')].some((e) => e.offsetParent && e.textContent.includes('Time’s up')));
+    await shot(g, 'timer-ipad-zero');
+    assert.equal(await g.$eval('#timeUp', (e) => e.classList.contains('on')), false, 'the TV shows it, not the console');
+    await g.waitForTimeout(2200);
+    assert.deepEqual(await onTv(), { n: 0, word: 'TIME’S UP' });
+    await shot(t, 'timer-tv-after');
+    assert.equal(await game(), beforeZero, 'zero changed the game');
+    assert.equal(await t.evaluate(() => window.__buzzes), 2, 'one buzzer (two notes)');
+    // A TV that opens after zero shows it without the banner or the buzzer.
+    await t.reload({ waitUntil: 'networkidle' }); await t.waitForSelector('#board.active'); await t.waitForTimeout(300);
+    assert.equal((await onTv()).word, 'TIME’S UP'); assert.equal(await t.$('#timeUp.on'), null);
+    // The host rules after zero as always; three strikes give the other team a fresh 30 for the steal.
+    await set(30000);
+    await judge(g, -1); await close(30); await judge(g, -1); await judge(g, -1);
+    await t.waitForFunction(() => document.getElementById('bStatus').textContent.includes('can steal'));
+    await close(30);
+    await judge(g, -1);
+    await t.waitForFunction(() => document.querySelector('#bStatus.over'));
+    assert.equal(await onTv(), null, 'the round is over'); assert.equal(await onPad(), null);
+    // Off in Setup, and off for the next question too.
+    await g.click('#btnBoardSetup'); await g.click('#btnTimer'); assert.equal(await g.textContent('#btnTimer'), '⏱ 30-second timer: off');
+    await g.click('#btnContinue'); await g.click('#btnBannerNext'); await g.click('#btnArm'); await t.waitForSelector('#faceoff .zone.armed');
+    assert.equal(await onTv(), null); assert.equal(await onPad(), null);
+    await gCtx.close(); await tCtx.close();
+    step('the answer timer: 30 s from when the question shows and afresh for each answer and the steal, the same on both screens with nothing sent while it runs, right after a pause, a reload or a dropped line; at zero one buzzer and "Time’s up!", and the game is untouched; off means off');
+
+    // On the solo iPad: it stands still behind the covers, and sounds and shows zero itself.
+    const sCtx = await context('ipad'); const s = await open(sCtx, base + '/', 'solo (timer)');
+    await s.click('#btnStart'); await s.click('#btnSkipFo'); await s.waitForTimeout(1200);
+    const left = () => s.$eval('#board .clk b', (b) => b.textContent);
+    await s.click('#bStatus [data-act="check"]'); const held = await left();
+    await s.waitForTimeout(1500); await s.click('#curtain'); await s.waitForTimeout(1200);
+    assert.equal(await left(), held, 'it ran while the answer was being checked');
+    await s.click('#gmCancel'); await s.click('#curtain'); await s.waitForTimeout(1300);
+    assert.ok(Number(await left()) < Number(held), 'it goes on after Cancel');
+    await noise(s); await s.evaluate(() => { window.__ffTimerMs = 700; }); await s.click('#board [data-clk="restart"]');
+    await s.waitForSelector('#timeUp.on'); await shot(s, 'timer-solo-zero');
+    assert.equal(await s.evaluate(() => window.__buzzes), 2);
+    // An iPad that slept through zero says so when it wakes, with no late buzzer.
+    await s.evaluate(() => { const c = window.__ff.state.clock; c.n++; c.end = Date.now() - 60000; window.__buzzes = 0; });
+    await s.waitForTimeout(300);
+    assert.equal(await left(), 'Time’s up'); assert.equal(await s.evaluate(() => window.__buzzes), 0);
+    // It fits: nothing in the side column spills, down to Safari's shortest.
+    for (const size of [[1180, 820], [1024, 768], [1024, 690], [820, 1180], [744, 1133]]) {
+      await s.setViewportSize({ width: size[0], height: size[1] }); await s.waitForTimeout(150);
+      const fit = await s.evaluate(() => { const side = document.querySelector('.b-side'), b = document.querySelector('#board .clk b'); return { side: side.scrollHeight - side.clientHeight, num: b.scrollWidth - b.clientWidth }; });
+      assert.ok(fit.side <= 0 && fit.num <= 0, size.join('x') + ' ' + JSON.stringify(fit));
+      await shot(s, 'timer-solo-' + size.join('x'));
+    }
+    await sCtx.close();
+    step('the timer on the solo iPad: still while an answer is checked, a buzzer and "Time’s up!" at zero, no late buzzer after a sleep, and it fits every iPad size');
+  }
+
   // ---------- a host that isn't the game's own page sends markup where numbers go ----------
   {
     const fCtx = await context('tv'); const f = await open(fCtx, base + '/tv', 'tv (forged)');

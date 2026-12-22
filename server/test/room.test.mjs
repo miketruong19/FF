@@ -177,3 +177,19 @@ test('the relay answers 429 after 20 new rooms from one address, and other addre
   assert.equal((await make('203.0.113.8')).status, 201, 'another network is not affected');
   await new Promise((ok) => server.close(ok));
 });
+
+test('a TV that joins late is told how old the snapshot is, so its answer timer is right', () => {
+  let t = 1000;
+  const room = new Room('ABCD', { now: () => t, makeKey: () => 'k' });
+  const conn = () => ({ got: [], send(m) { this.got.push(m); }, close() {} });
+  const early = conn(); room.join(early, { t: 'tv' });
+  assert.equal(early.got[0].age, 0);                 // nothing shown yet
+  const ipad = conn(); room.join(ipad, { t: 'host' });
+  room.receive(ipad, { t: 'view', view: { phase: 'board' } });
+  t += 12000; room.receive(ipad, { t: 'ping' }); room.receive(ipad, { t: 'backup', state: {} });
+  const late = conn(); room.join(late, { t: 'tv' });
+  assert.equal(late.got[0].age, 12000);              // only a new snapshot restarts it
+  room.receive(ipad, { t: 'view', view: { phase: 'board' } });
+  const later = conn(); room.join(later, { t: 'tv' });
+  assert.equal(later.got[0].age, 0);
+});

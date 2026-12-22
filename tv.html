@@ -62,7 +62,7 @@ body.nopf .pf { display: none; }
 .tr span { min-width: 0; text-align: left; font-size: 3.1vh; font-weight: 700; color: #cbd5e1; line-height: 1.2; }
 .tr b { justify-self: end; min-width: 15vh; text-align: center; font-size: 1.7vh; font-weight: 800; letter-spacing: .1em; color: var(--muted);
   border: .2vh solid #475569; border-radius: .6vh; padding: .1vh .8vh; line-height: 1.3; }
-.f-zones { flex: 1; display: flex; gap: 2vh; min-height: 0; }
+.f-zones { position: relative; flex: 1; display: flex; gap: 2vh; min-height: 0; }
 /* Each zone is the same fixed grid: photo frame (takes what's left), name row, BUZZ row, note row. */
 .zone { flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; border-radius: 3vh; padding: 2.4vh 2vh 1vh;
   display: grid; grid-template-rows: minmax(0, 1fr) 11vh 15vh 5vh; justify-items: center; align-items: center; row-gap: 1vh;
@@ -116,6 +116,22 @@ body.nopf .zone { grid-template-rows: 0 11vh 15vh 5vh; align-content: center; }
 .strikes { display: flex; gap: 1vh; }
 .sbox { flex: 1 1 0; min-width: 0; height: 8vh; border-radius: 1.4vh; background: var(--panel); display: flex; align-items: center; justify-content: center; font-size: 6vh; font-weight: 900; color: #334155; }
 .sbox.on { background: var(--red); color: #fff; }
+/* The answer timer: under the strikes on the board, between the two teams in the face-off. */
+.clk { background: var(--panel); border-radius: 2vh; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.clk b { font-size: 10vh; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.clk span { font-size: 2.2vh; font-weight: 800; letter-spacing: .08em; color: var(--muted); white-space: nowrap; }
+.clk.still b { color: var(--muted); }
+.clk.low b { color: #fca5a5; }
+.clk.up { background: #991b1b; } .clk.up b { color: #fff; } .clk.up span { color: #fff; }
+.side .clk { flex: 0 1 17vh; min-height: 0; }
+.f-zones .clk { position: absolute; left: 50%; bottom: 14.5vh; transform: translate(-50%, 50%); width: 16vh; height: 16vh; border-radius: 50%; background: #0b1220; box-shadow: 0 0 0 .6vh #fff; }
+.f-zones .clk b { font-size: 7.4vh; } .f-zones .clk span { font-size: 1.5vh; }
+.f-zones .clk.up { background: #991b1b; }
+body.nopf .f-zones .clk { bottom: calc(50% - 4.2vh); }
+#timeUp { display: none; position: fixed; inset: 0; z-index: 39; align-items: center; justify-content: center; pointer-events: none; }
+#timeUp.on { display: flex; animation: timeup 1.8s ease-out forwards; }
+#timeUp span { background: #991b1b; color: #fff; border: .8vh solid #fff; border-radius: 4vh; padding: 3vh 8vh; font-size: 18vh; font-weight: 900; white-space: nowrap; }
+@keyframes timeup { 0% { opacity: 0; transform: scale(.7); } 12% { opacity: 1; transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
 /* The scoreboard mirrors: photo, name, score on the left; score, name, photo on the right. */
 .teams { flex: none; display: flex; gap: 1.6vh; }
 .team { flex: 1 1 0; border-radius: 2vh; padding: 1.2vh 2vh; display: flex; align-items: center; gap: 2vh; min-width: 0; min-height: 13.4vh; }
@@ -220,6 +236,7 @@ body.xmas .snow { display: block; animation: snowfall 22s linear infinite; }
   <div class="f-zones">
     <div class="zone t0"><div class="pf"><img data-photo="0" alt="" hidden><b class="mono" data-mono="0"></b></div><div class="name fit" data-name="0"></div><div class="big"></div><div class="sub"></div></div>
     <div class="zone t1"><div class="pf"><img data-photo="1" alt="" hidden><b class="mono" data-mono="1"></b></div><div class="name fit" data-name="1"></div><div class="big"></div><div class="sub"></div></div>
+    <div class="clk" hidden><b>30</b><span>SECONDS</span></div>
   </div>
   <div class="f-msg fit" id="fMsg"></div>
 </section>
@@ -232,6 +249,7 @@ body.xmas .snow { display: block; animation: snowfall 22s linear infinite; }
     <div class="side">
       <div class="pot"><div class="lbl" id="potLbl">POT</div><div class="num" id="pot">0</div></div>
       <div class="strikes"><div class="sbox">✕</div><div class="sbox">✕</div><div class="sbox">✕</div></div>
+      <div class="clk" hidden><b>30</b><span>SECONDS</span></div>
     </div>
   </div>
   <div class="teams">
@@ -251,6 +269,7 @@ body.xmas .snow { display: block; animation: snowfall 22s linear infinite; }
 </section>
 
 <div id="flash"></div>
+<div id="timeUp"><span>Time’s up!</span></div>
 <div id="tag"></div>
 <div id="corner"></div>
 
