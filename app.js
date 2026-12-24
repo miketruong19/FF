@@ -9,7 +9,7 @@ function defaultState() {
   return {
     questions: [], flags: [], sheetName: '',
     teams: [{ name: 'Team A', score: 0 }, { name: 'Team B', score: 0 }],
-    qi: 0, phase: 'setup', round: null, gmView: false, qHidden: false, setupOpen: false, sound: true, xmas: false,
+    qi: 0, phase: 'setup', round: null, gmView: false, qHidden: false, setupOpen: false, sound: true, xmas: false, swapSides: false,
     timer: true, clock: null,   // the 30-second answer timer: on or off, and the countdown under way (clockSync)
   };
 }
@@ -117,7 +117,7 @@ function parseSheet(data, type) {
 }
 function applyQuestions(res, name) {
   S.questions = res.questions; S.flags = res.flags; S.sheetName = name;
-  if (name === 'Christmas') S.xmas = true;   // the Christmas set brings the Christmas look; the switch turns it off
+  if (name === 'Christmas' || name === 'Pamily Christmas') S.xmas = true;   // the Christmas set brings the Christmas look; the switch turns it off
   S.phase = 'setup'; S.round = null; S.qi = 0; S.setupOpen = false;
   clearUndo(); save(); render();
 }
@@ -128,6 +128,8 @@ const BUILT_IN = [
   { file: 'family-questions.csv', name: 'Everyday family' },
   { file: 'two-families.csv', name: 'Two families' },
   { file: 'christmas.csv', name: 'Christmas' },
+  { file: 'pamily-pheud.csv', name: 'Pamily Pheud' },
+  { file: 'pamily-christmas.csv', name: 'Pamily Christmas' },
 ];
 async function loadBuiltIn(i, quiet) {
   const set = BUILT_IN[i];
@@ -829,6 +831,8 @@ function zoneTap(side, ts) {
 }
 function zoneEl(side) { return document.querySelector('.zone[data-side="' + side + '"]'); }
 function renderFaceoff() {
+  document.querySelector('.fo-zones').classList.toggle('swap', !!S.swapSides);
+  $('btnSwapSides').setAttribute('aria-pressed', String(!!S.swapSides));
   const q = cur(), fo = S.round.fo;
   const m = S.round.mult || 1;
   $('foQn').innerHTML = 'Question ' + (S.qi + 1) + ' of ' + S.questions.length + (m > 1 ? ' <span class="mbadge" style="font-size:14px;padding:2px 10px">' + (m === 2 ? 'DOUBLE' : 'TRIPLE') + ' POINTS</span>' : '');
@@ -1301,6 +1305,7 @@ $('nameA').addEventListener('change', () => { readNames(); save(); });
 $('nameB').addEventListener('change', () => { readNames(); save(); });
 
 $('btnArm').addEventListener('click', arm);
+$('btnSwapSides').addEventListener('click', () => { S.swapSides = !S.swapSides; save(); renderFaceoff(); });   // the iPad's halves only; the TV is unchanged
 $('btnSkipFo').addEventListener('click', skipFaceoff);
 $('btnFoSetup').addEventListener('click', gotoSetup);
 document.querySelectorAll('.zone').forEach((z) => {

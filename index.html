@@ -145,6 +145,7 @@ table.qs .tot.bad { color: var(--red); font-weight: 700; }
 .fo-q { flex: 1; font-size: 22px; font-weight: 700; line-height: 1.25; }
 .fo-qn { color: var(--muted); font-size: 13px; font-weight: 600; margin-bottom: 2px; }
 .fo-zones { flex: 1; display: flex; gap: 8px; padding: 8px; min-height: 0; }
+.fo-zones.swap { flex-direction: row-reverse; }   /* teams sit the other way round: each team keeps its colour */
 .zone {
   flex: 1; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 8px; position: relative; overflow: hidden; touch-action: none; transition: filter .15s, box-shadow .15s;
@@ -424,6 +425,8 @@ body.xmas .snow { display: block; animation: snowfall 22s linear infinite; }
         <button class="small" data-set="2">🏠 Everyday family</button>
         <button class="small" data-set="3">🍁 Two families</button>
         <button class="small" data-set="4">🎄 Christmas</button>
+        <button class="small" data-set="5">⭐ Pamily Pheud</button>
+        <button class="small" data-set="6">🎅 Pamily Christmas</button>
       </div>
       <div class="hint">One row per question, best answer first. Columns:
         <code>Question | Answer 1 | Points 1 | … | Answer 8 | Points 8 | Multiplier</code>. Multiplier is optional: 1, 2 or 3.
@@ -475,6 +478,7 @@ body.xmas .snow { display: block; animation: snowfall 22s linear infinite; }
       <div class="q-tr" id="foTr"></div>
     </div>
     <button id="btnArm" class="primary">Arm buzzers</button>
+    <button id="btnSwapSides" class="small" aria-pressed="false" title="Teams sitting the other way round? Each team keeps its colour.">⇄ Swap sides</button>
     <button id="btnSkipFo" class="small">Skip face-off</button>
     <button id="btnFoSetup" class="small">Setup</button>
     <button id="btnFoBack" class="small back-round" hidden></button>
