@@ -28,7 +28,7 @@ No server, no login. Once loaded it works offline.
 
 The app needs an HTTPS address. Two ways to get one:
 
-**A. GitHub Pages** (nothing to run, permanent link): repo Settings → Pages → deploy from this branch, root folder.
+**A. ff.eventurelog.ca** (nothing to run, permanent link): Cloudflare builds this branch on every push, so merging is the deploy. See TV mode below.
 
 **B. Your laptop + ngrok** (fixed address, laptop must be running):
 
@@ -47,7 +47,7 @@ Opening `index.html` straight from the Files app does not work well in Safari, s
 
 ## TV mode
 
-The TV shows the board while the GM runs the game from the iPad, Jackbox-style. It works at **https://ff.eventurelog.ca**, which a Cloudflare Worker serves, with no PC needed. The github.io copy stays the solo version with no TV.
+The TV shows the board while the GM runs the game from the iPad, Jackbox-style. It works at **https://ff.eventurelog.ca**, which a Cloudflare Worker serves, with no PC needed.
 
 1. On the TV's browser (a laptop on HDMI with Chrome full screen is best), open **ff.eventurelog.ca/tv**. It shows a 4-letter game code. Click the screen once to turn on sound.
 2. On the iPad, open **ff.eventurelog.ca**. Under **📺 TV**, type the code and tap **Connect**. That iPad is now the game master, and only it can drive this game.
@@ -93,7 +93,7 @@ It listens on 127.0.0.1 only, so nothing on the local network can reach it and W
 
 On Setup, each team has **Add photo**, which opens the iPad's photos or camera. The photo is shrunk on the iPad to 512 pixels on its longest side and shown next to the team's name in the face-off, on the scoreboard and on the final score. **Change photo** picks another one, and **Remove** takes it off. A team with no photo looks the same as before.
 
-Photos stay on the iPad. They're kept in Safari's storage for this app, so they work offline and come back after a reload, but they're never uploaded, never part of this repo and never on the Pages site.
+Photos stay on the iPad. They're kept in Safari's storage for this app, so they work offline and come back after a reload, but they're never uploaded, never part of this repo and never on the website.
 
 ## Adding questions
 
