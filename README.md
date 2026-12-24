@@ -16,7 +16,7 @@ No server, no login. Once loaded it works offline.
 | `sw.js` | Service worker: keeps a copy of the app; uses the network when it can, the saved copy when offline or when the network takes over 3 s |
 | `manifest.webmanifest` | Lets Safari "Add to Home Screen" as a full-screen app |
 | `sample-questions.csv` | Example sheet, includes two bad rows so you can see them flagged |
-| `pamily-pheud.csv` | "Pamily Pheud": 20 questions written for this family (Paulino's sayings, golf, Star Wars, Bluey, Niagara, karaoke); 18-19 are ×2, 20 is ×3 |
+| `pamily-pheud.csv` | "Pamily Pheud": 20 questions written for this family (Lolo's sayings, golf, Star Wars, Bluey, Niagara, karaoke); 18-19 are ×2, 20 is ×3 |
 | `pamily-christmas.csv` | "Pamily Christmas": 20 Christmas questions (Noche Buena, Klaus, Boxing Day, Blue Mountain); brings the Christmas look; 18-19 are ×2, 20 is ×3 |
 | `game-night.csv` | Default set, about an hour: 15 questions; last five are ×2 and ×3 |
 | `filipino-vietnamese-family.csv` | "Family favorites": 21 more questions, none repeated from Game night |
