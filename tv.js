@@ -259,7 +259,7 @@ function drawScreen() {
   }
   const qn = 'Question ' + num(v.qn) + ' of ' + num(v.qs) + (v.mult > 1 ? '<span class="mult">' + (v.mult === 2 ? 'DOUBLE' : 'TRIPLE') + ' POINTS</span>' : '');
   if (v.phase === 'faceoff') { drawFaceoff(v, qn); return; }
-  if (prev && prev.phase === 'faceoff' && prev.qn === v.qn && gifUrl(v)) showMeme(v); else if (Date.now() > memeUntil) hideBigQuestion();
+  if (Date.now() > memeUntil) hideBigQuestion();
   drawBoard(v, qn);
 }
 // The question takes the whole TV for a few seconds as it's revealed, so the room can read it;
@@ -268,7 +268,7 @@ let bigTimer = null;
 let memeUntil = 0;
 const gifUrl = (v) => typeof v.gif === 'string' && /^[A-Za-z0-9]{6,40}$/.test(v.gif) ? 'https://media.giphy.com/media/' + v.gif + '/giphy.gif' : '';
 function hideBigQuestion() { clearTimeout(bigTimer); memeUntil = 0; $('bigQ').classList.remove('on', 'meme'); }
-// The question's GIF alone, filling the TV for a few seconds as the face-off gives way to the board.
+// The question's GIF alone, filling the TV for a few seconds once the round is over.
 function showMeme(v) {
   if (!gifUrl(v)) return;
   const im = $('bigGif'), gif = gifUrl(v); im.hidden = false; if (im.getAttribute('src') !== gif) im.src = gif;
