@@ -130,6 +130,7 @@ const BUILT_IN = [
   { file: 'christmas.csv', name: 'Christmas' },
   { file: 'pamily-pheud.csv', name: 'Pamily Pheud' },
   { file: 'pamily-christmas.csv', name: 'Pamily Christmas' },
+  { file: 'new-year.csv', name: 'New Year' },
 ];
 async function loadBuiltIn(i, quiet) {
   const set = BUILT_IN[i];

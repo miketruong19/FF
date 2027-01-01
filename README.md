@@ -18,6 +18,7 @@ No server, no login. Once loaded it works offline.
 | `sample-questions.csv` | Example sheet, includes two bad rows so you can see them flagged |
 | `pamily-pheud.csv` | "Pamily Pheud": 20 questions written for this family (Lolo's sayings, golf, Star Wars, Bluey, Niagara, karaoke); 18-19 are ×2, 20 is ×3 |
 | `pamily-christmas.csv` | "Pamily Christmas": 20 Christmas questions (Noche Buena, Klaus, Boxing Day, Blue Mountain); brings the Christmas look; 18-19 are ×2, 20 is ×3 |
+| `new-year.csv` | "New Year": 15 questions for a friends' New Year party (raves, trips, resolutions); 13-14 are ×2, 15 is ×3 |
 | `game-night.csv` | Default set, about an hour: 15 questions; last five are ×2 and ×3 |
 | `filipino-vietnamese-family.csv` | "Family favorites": 21 more questions, none repeated from Game night |
 | `family-questions.csv` | 24 general, everyday family-friendly questions |

@@ -36,6 +36,7 @@ const FILES = {
   '/christmas.csv': 'christmas.csv',
   '/pamily-pheud.csv': 'pamily-pheud.csv',
   '/pamily-christmas.csv': 'pamily-christmas.csv',
+  '/new-year.csv': 'new-year.csv',
   '/sample-questions.csv': 'sample-questions.csv',
 };
 // The same headers Cloudflare sends from _headers (its "/*" block), so a local game runs under the
