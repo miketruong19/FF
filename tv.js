@@ -228,6 +228,7 @@ function draw() { document.body.classList.toggle('xmas', !!(view && view.xmas));
 function drawScreen() {
   tag(); showPhotos();
   const v = view;
+  if (!v || v.phase === 'setup' || v.phase === 'end') hideBigQuestion();
   if (!v || v.phase === 'setup') {
     show('wait');
     $('wCode').textContent = code || '····';
@@ -258,7 +259,19 @@ function drawScreen() {
   }
   const qn = 'Question ' + num(v.qn) + ' of ' + num(v.qs) + (v.mult > 1 ? '<span class="mult">' + (v.mult === 2 ? 'DOUBLE' : 'TRIPLE') + ' POINTS</span>' : '');
   if (v.phase === 'faceoff') { drawFaceoff(v, qn); return; }
+  hideBigQuestion();
   drawBoard(v, qn);
+}
+// The question takes the whole TV for a few seconds as it's revealed, so the room can read it;
+// it steps aside early when someone buzzes. A question's Theme emoji sits on top of the card.
+let bigTimer = null;
+function hideBigQuestion() { clearTimeout(bigTimer); $('bigQ').classList.remove('on'); }
+function bigQuestion(v, qn) {
+  $('bigIcon').textContent = v.icon || ''; $('bigIcon').hidden = !v.icon;
+  $('bigQn').innerHTML = qn; $('bigText').textContent = v.q;
+  const b = $('bigQ'); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
+  fitText([$('bigText')], 11, 5, 4);
+  clearTimeout(bigTimer); bigTimer = setTimeout(hideBigQuestion, 6000);
 }
 function drawFaceoff(v, qn) {
   show('faceoff');
@@ -269,7 +282,8 @@ function drawFaceoff(v, qn) {
   fq.textContent = v.veiled ? (fo.stage === 'countdown' ? 'Get ready…' : 'Face-off') : v.q == null ? '(question hidden)' : v.q;
   fq.classList.toggle('veiled', !!v.veiled); fq.classList.toggle('hidden', !v.veiled && v.q == null);
   setTr('fTr', v);
-  if (wasVeiled && !v.veiled) { for (const el of [fq, $('fTr')]) { el.classList.remove('reveal'); void el.offsetWidth; el.classList.add('reveal'); } }
+  if (wasVeiled && !v.veiled) { for (const el of [fq, $('fTr')]) { el.classList.remove('reveal'); void el.offsetWidth; el.classList.add('reveal'); } if (v.q != null) bigQuestion(v, qn); }
+  if (v.veiled || v.q == null || fo.stage === 'buzzed') hideBigQuestion();
   document.querySelectorAll('.zone').forEach((z, s) => {
     const big = z.querySelector('.big');
     const text = fo.stage === 'countdown' ? String(fo.cd) : fo.stage === 'armed' ? 'BUZZ!' : fo.stage === 'buzzed' && fo.winner === s ? 'FIRST!' : '';

@@ -50,7 +50,7 @@ function parseRows(rows) {
   let seenHeader = false;
   // The question in Tagalog and Vietnamese: optional columns, right after Multiplier unless a header row
   // names them elsewhere. Sheets without them load as before.
-  let colTl = 2 + 2 * MAX, colVi = 3 + 2 * MAX, colHint = 4 + 2 * MAX;
+  let colTl = 2 + 2 * MAX, colVi = 3 + 2 * MAX, colHint = 4 + 2 * MAX, colIcon = 5 + 2 * MAX;   // Theme: an emoji for the TV's big question card
   rows.forEach((r, idx) => {
     const rowNo = idx + 1;
     const cells = (r || []).map((c) => (c == null ? '' : String(c).trim()));
@@ -60,7 +60,7 @@ function parseRows(rows) {
     if (!seenHeader && !questions.length && /question/i.test(q) && !isNum(cells[2])) {
       seenHeader = true;
       // "Answer hints (TL / VI)" mentions both languages, so it's matched first.
-      cells.forEach((c, i) => { if (/hint/i.test(c)) colHint = i; else if (/tagalog|filipino/i.test(c)) colTl = i; else if (/vietnam|việt/i.test(c)) colVi = i; });
+      cells.forEach((c, i) => { if (/^(theme|emoji|icon)$/i.test(c)) colIcon = i; else if (/hint/i.test(c)) colHint = i; else if (/tagalog|filipino/i.test(c)) colTl = i; else if (/vietnam|việt/i.test(c)) colVi = i; });
       return;
     }
     seenHeader = true;
@@ -88,6 +88,7 @@ function parseRows(rows) {
     const item = { q, answers, mult, row: rowNo };
     if (cells[colTl]) item.tl = cells[colTl];
     if (cells[colVi]) item.vi = cells[colVi];
+    if (cells[colIcon] && [...cells[colIcon]].length <= 8) item.icon = cells[colIcon];
     questions.push(item);
   });
   return { questions, flags };
@@ -242,7 +243,7 @@ function tvView() {
   // The question stays off the TV until the face-off buzzers go live.
   const veiled = S.phase === 'faceoff' && !r.fo.seen && (r.fo.stage === 'idle' || r.fo.stage === 'countdown');
   v.q = S.qHidden || veiled ? null : q.q; v.veiled = veiled;
-  if (v.q != null) { if (q.tl) v.tl = q.tl; if (q.vi) v.vi = q.vi; }
+  if (v.q != null) { if (q.tl) v.tl = q.tl; if (q.vi) v.vi = q.vi; if (q.icon) v.icon = q.icon; }
   v.mult = r.mult || 1; v.n = q.answers.length;
   v.shown = [];
   q.answers.forEach((a, i) => { if (r.revealed[i]) v.shown.push([i, a.text, a.points]); });
@@ -551,13 +552,13 @@ function moveQ(i, d) {
 function exportCsv() {
   const cell = (v) => { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   const head = ['Question']; for (let k = 1; k <= MAX; k++) head.push('Answer ' + k, 'Points ' + k);
-  head.push('Multiplier', 'Question (Tagalog)', 'Question (Vietnamese)', 'Answer hints (TL / VI)');
+  head.push('Multiplier', 'Question (Tagalog)', 'Question (Vietnamese)', 'Answer hints (TL / VI)', 'Theme');
   const lines = [head.join(',')];
   S.questions.forEach((q) => {
     const r = [cell(q.q)];
     for (let k = 0; k < MAX; k++) { const a = q.answers[k]; r.push(a ? cell(a.text) : '', a ? a.points : ''); }
     const hints = q.answers.map((a) => a.hint || ''); while (hints.length && !hints[hints.length - 1]) hints.pop();
-    r.push(q.mult || 1, cell(q.tl || ''), cell(q.vi || ''), cell(hints.join(' | ')));
+    r.push(q.mult || 1, cell(q.tl || ''), cell(q.vi || ''), cell(hints.join(' | ')), cell(q.icon || ''));
     lines.push(r.join(','));
   });
   const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv' });
