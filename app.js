@@ -1408,6 +1408,10 @@ else fillTranslations();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+// No pinch-zoom: two fingers on the screen must never resize the page or shift the buzzers.
+// One-finger scrolling still works. (iPad Safari ignores the viewport's user-scalable=no.)
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 // exposed for testing
 window.__ff = { get state() { return S; }, parseRows, Sound };
 })();

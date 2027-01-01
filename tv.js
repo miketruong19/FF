@@ -259,15 +259,24 @@ function drawScreen() {
   }
   const qn = 'Question ' + num(v.qn) + ' of ' + num(v.qs) + (v.mult > 1 ? '<span class="mult">' + (v.mult === 2 ? 'DOUBLE' : 'TRIPLE') + ' POINTS</span>' : '');
   if (v.phase === 'faceoff') { drawFaceoff(v, qn); return; }
-  hideBigQuestion();
+  if (Date.now() > memeUntil) hideBigQuestion();
   drawBoard(v, qn);
 }
 // The question takes the whole TV for a few seconds as it's revealed, so the room can read it;
 // it steps aside early when someone buzzes. A question's Theme emoji sits on top of the card.
 let bigTimer = null;
-function hideBigQuestion() { clearTimeout(bigTimer); $('bigQ').classList.remove('on'); }
+let memeUntil = 0;
+const gifUrl = (v) => typeof v.gif === 'string' && /^[A-Za-z0-9]{6,40}$/.test(v.gif) ? 'https://media.giphy.com/media/' + v.gif + '/giphy.gif' : '';
+function hideBigQuestion() { clearTimeout(bigTimer); memeUntil = 0; $('bigQ').classList.remove('on', 'meme'); }
+// The question's GIF alone, filling the TV for a few seconds once the round is over.
+function showMeme(v) {
+  if (!gifUrl(v)) return;
+  const im = $('bigGif'), gif = gifUrl(v); im.hidden = false; if (im.getAttribute('src') !== gif) im.src = gif;
+  const b = $('bigQ'); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on', 'meme');
+  memeUntil = Date.now() + 4500; clearTimeout(bigTimer); bigTimer = setTimeout(hideBigQuestion, 4500);
+}
 function bigQuestion(v, qn) {
-  const gif = typeof v.gif === 'string' && /^[A-Za-z0-9]{6,40}$/.test(v.gif) ? 'https://media.giphy.com/media/' + v.gif + '/giphy.gif' : '';
+  const gif = gifUrl(v); $('bigQ').classList.remove('meme'); memeUntil = 0;
   const im = $('bigGif'); im.hidden = !gif; if (gif) { if (im.getAttribute('src') !== gif) im.src = gif; } else im.removeAttribute('src');
   $('bigIcon').textContent = gif ? '' : v.icon || ''; $('bigIcon').hidden = !!gif || !v.icon;
   $('bigQn').innerHTML = qn; $('bigText').textContent = v.q;
@@ -368,6 +377,8 @@ function drawBoard(v, qn) {
   if (prev.phase === 'faceoff' && prev.fo && prev.fo.stage !== 'buzzed' && v.fo.stage === 'buzzed') Sound.buzz(v.fo.winner);   // missed the face-off snapshot
   const decided = v.fo.stage === 'decided' && !(prev.fo && prev.fo.stage === 'decided');
   if ((v.over && !prev.over) || decided) setTimeout(() => Sound.fanfare(), t + 150);
+  // The round is over: the GIF comes back once the last answers and the fanfare have had their moment.
+  if (v.over && !prev.over && prev.qn === v.qn) setTimeout(() => { if (view && view.qn === v.qn && view.phase === 'board' && view.over) showMeme(view); }, t + 2500);
 }
 let xTimer = null;
 function flashX(n) {
