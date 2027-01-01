@@ -213,6 +213,25 @@ body.xmas #wait .title::before, body.xmas #wait .title::after { content: "🎄";
 body.xmas .snow { display: block; animation: snowfall 22s linear infinite; }
 @keyframes snowfall { from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; } to { background-position: 0 300px, 0 300px, 0 300px, 0 440px, 0 440px, 0 440px, 0 300px, 0 300px, 0 300px; } }
 @media (prefers-reduced-motion: reduce) { body.xmas .snow { animation: none; } }
+/* ---- New Year look: the iPad turns it on (Setup → 🎆 New Year look); it rides in the snapshot ---- */
+body.ny { --bg: #07060f; --panel: #14122a; --a: #7c3aed; --a-dark: #4c1d95; --b: #0d9488; --b-dark: #115e59; --muted: #b3aed0; }
+body.ny .front { background: linear-gradient(180deg, #221d45, #0b0a1a); border-color: var(--gold); }
+body.ny .front span { background: #07060f; color: var(--gold); }
+body.ny .slot.empty .front { background: #0e0c1f; border-color: #1d1a3a; }
+body.ny .status.fo { background: #4c1d95; }
+body.ny #wait .code { box-shadow: 0 0 0 1vh var(--gold); }
+body.ny #wait .title::before, body.ny #wait .title::after { content: "🎆"; margin: 0 .3em; }
+body.ny .snow { display: block; opacity: .8; animation: snowfall 14s linear infinite;
+  background-image:
+    radial-gradient(circle at 20px 30px, #fbbf24 0 2px, transparent 2.8px),
+    radial-gradient(circle at 95px 85px, #f472b6 0 1.6px, transparent 2.4px),
+    radial-gradient(circle at 60px 130px, #fff 0 1.6px, transparent 2.4px),
+    radial-gradient(circle at 110px 140px, #5eead4 0 2.4px, transparent 3.2px),
+    radial-gradient(circle at 30px 190px, #fbbf24 0 1.6px, transparent 2.4px),
+    radial-gradient(circle at 180px 40px, #c4b5fd 0 2px, transparent 2.8px),
+    radial-gradient(circle at 190px 70px, #fff 0 1.2px, transparent 2.0px),
+    radial-gradient(circle at 60px 250px, #fbbf24 0 2.4px, transparent 3.2px),
+    radial-gradient(circle at 260px 210px, #f472b6 0 2px, transparent 2.8px); }
 </style>
 </head>
 <body>

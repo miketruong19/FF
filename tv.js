@@ -224,7 +224,7 @@ function names() {
   document.querySelectorAll('[data-score]').forEach((el) => { el.textContent = view && view.teams ? view.teams[Number(el.dataset.score)].score : 0; });
 }
 // Every redraw refits the text to the screen it ends on.
-function draw() { document.body.classList.toggle('xmas', !!(view && view.xmas)); drawScreen(); paintClock(); fitAll(); }
+function draw() { document.body.classList.toggle('xmas', !!(view && view.xmas)); document.body.classList.toggle('ny', !!(view && view.ny)); drawScreen(); paintClock(); fitAll(); }
 function drawScreen() {
   tag(); showPhotos();
   const v = view;
