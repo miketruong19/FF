@@ -179,6 +179,9 @@ body.nopf .f-zones .clk { bottom: calc(50% - 4.2vh); }
 #bigQ.on { display: flex; animation: bigq 6s ease-out forwards; }
 #bigQ .icon { font-size: 20vh; line-height: 1; animation: bigicon .7s cubic-bezier(.3,1.6,.5,1); }
 #bigQ .gif { height: 36vh; max-width: 70vw; object-fit: contain; border-radius: 2vh; box-shadow: 0 0 0 .5vh rgba(255,255,255,.6); }
+#bigQ.meme.on { animation-duration: 4.5s; }
+#bigQ.meme .qn, #bigQ.meme .text, #bigQ.meme .icon { display: none; }
+#bigQ.meme .gif { height: 80vh; max-width: 90vw; }
 #bigQ .qn { font-size: 3.4vh; color: var(--gold); }
 #bigQ .text { width: 100%; font-size: 11vh; font-weight: 900; line-height: 1.1; text-wrap: balance; }
 @keyframes bigq { 0% { opacity: 0; transform: scale(.85); } 6% { opacity: 1; transform: none; } 92% { opacity: 1; } 100% { opacity: 0; } }
