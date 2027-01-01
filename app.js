@@ -88,7 +88,9 @@ function parseRows(rows) {
     const item = { q, answers, mult, row: rowNo };
     if (cells[colTl]) item.tl = cells[colTl];
     if (cells[colVi]) item.vi = cells[colVi];
-    if (cells[colIcon] && [...cells[colIcon]].length <= 8) item.icon = cells[colIcon];
+    // Theme: an emoji, or giphy:<id> for a GIF from Giphy (the TV loads it from media.giphy.com).
+    const gif = /^giphy:([A-Za-z0-9]{6,40})$/.exec(cells[colIcon] || '');
+    if (gif) item.gif = gif[1]; else if (cells[colIcon] && [...cells[colIcon]].length <= 8) item.icon = cells[colIcon];
     questions.push(item);
   });
   return { questions, flags };
@@ -243,7 +245,7 @@ function tvView() {
   // The question stays off the TV until the face-off buzzers go live.
   const veiled = S.phase === 'faceoff' && !r.fo.seen && (r.fo.stage === 'idle' || r.fo.stage === 'countdown');
   v.q = S.qHidden || veiled ? null : q.q; v.veiled = veiled;
-  if (v.q != null) { if (q.tl) v.tl = q.tl; if (q.vi) v.vi = q.vi; if (q.icon) v.icon = q.icon; }
+  if (v.q != null) { if (q.tl) v.tl = q.tl; if (q.vi) v.vi = q.vi; if (q.icon) v.icon = q.icon; if (q.gif) v.gif = q.gif; }
   v.mult = r.mult || 1; v.n = q.answers.length;
   v.shown = [];
   q.answers.forEach((a, i) => { if (r.revealed[i]) v.shown.push([i, a.text, a.points]); });
@@ -558,7 +560,7 @@ function exportCsv() {
     const r = [cell(q.q)];
     for (let k = 0; k < MAX; k++) { const a = q.answers[k]; r.push(a ? cell(a.text) : '', a ? a.points : ''); }
     const hints = q.answers.map((a) => a.hint || ''); while (hints.length && !hints[hints.length - 1]) hints.pop();
-    r.push(q.mult || 1, cell(q.tl || ''), cell(q.vi || ''), cell(hints.join(' | ')), cell(q.icon || ''));
+    r.push(q.mult || 1, cell(q.tl || ''), cell(q.vi || ''), cell(hints.join(' | ')), cell(q.gif ? 'giphy:' + q.gif : q.icon || ''));
     lines.push(r.join(','));
   });
   const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv' });

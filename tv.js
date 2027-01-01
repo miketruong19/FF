@@ -267,10 +267,12 @@ function drawScreen() {
 let bigTimer = null;
 function hideBigQuestion() { clearTimeout(bigTimer); $('bigQ').classList.remove('on'); }
 function bigQuestion(v, qn) {
-  $('bigIcon').textContent = v.icon || ''; $('bigIcon').hidden = !v.icon;
+  const gif = typeof v.gif === 'string' && /^[A-Za-z0-9]{6,40}$/.test(v.gif) ? 'https://media.giphy.com/media/' + v.gif + '/giphy.gif' : '';
+  const im = $('bigGif'); im.hidden = !gif; if (gif) { if (im.getAttribute('src') !== gif) im.src = gif; } else im.removeAttribute('src');
+  $('bigIcon').textContent = gif ? '' : v.icon || ''; $('bigIcon').hidden = !!gif || !v.icon;
   $('bigQn').innerHTML = qn; $('bigText').textContent = v.q;
   const b = $('bigQ'); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
-  fitText([$('bigText')], 11, 5, 4);
+  fitText([$('bigText')], gif ? 8.5 : 11, 4.5, gif ? 3 : 4);
   clearTimeout(bigTimer); bigTimer = setTimeout(hideBigQuestion, 6000);
 }
 function drawFaceoff(v, qn) {
