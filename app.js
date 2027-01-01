@@ -9,7 +9,7 @@ function defaultState() {
   return {
     questions: [], flags: [], sheetName: '',
     teams: [{ name: 'Team A', score: 0 }, { name: 'Team B', score: 0 }],
-    qi: 0, phase: 'setup', round: null, gmView: false, qHidden: false, setupOpen: false, sound: true, xmas: false, swapSides: false,
+    qi: 0, phase: 'setup', round: null, gmView: false, qHidden: false, setupOpen: false, sound: true, xmas: false, ny: false, swapSides: false,
     timer: true, clock: null,   // the 30-second answer timer: on or off, and the countdown under way (clockSync)
   };
 }
@@ -117,7 +117,8 @@ function parseSheet(data, type) {
 }
 function applyQuestions(res, name) {
   S.questions = res.questions; S.flags = res.flags; S.sheetName = name;
-  if (name === 'Christmas' || name === 'Pamily Christmas') S.xmas = true;   // the Christmas set brings the Christmas look; the switch turns it off
+  if (name === 'Christmas' || name === 'Pamily Christmas') { S.xmas = true; S.ny = false; }   // the Christmas set brings the Christmas look; the switch turns it off
+  if (name === 'New Year') { S.ny = true; S.xmas = false; }   // and the New Year set brings the New Year look
   S.phase = 'setup'; S.round = null; S.qi = 0; S.setupOpen = false;
   clearUndo(); save(); render();
 }
@@ -233,6 +234,7 @@ let tvX = 0, tvXn = 1;   // counts the X flashes (and how many X's the last one 
 function tvView() {
   const v = { phase: S.phase, teams: [0, 1].map((t) => ({ name: tname(t), score: S.teams[t].score })) };
   if (S.xmas) v.xmas = true;
+  if (S.ny) v.ny = true;
   const r = S.round, q = cur();
   if (S.phase === 'setup' || !r || !q) { v.phase = 'setup'; return v; }
   v.qn = S.qi + 1; v.qs = S.questions.length;
@@ -710,12 +712,15 @@ const Sound = (() => {
     }),
   };
 })();
-// The Christmas look, on this iPad and (through the snapshot) on the TV.
+// The Christmas and New Year looks, on this iPad and (through the snapshot) on the TV. Only one is on at a time.
 function renderLook() {
   document.body.classList.toggle('xmas', !!S.xmas);
   const b = $('btnXmas'); b.textContent = '🎄 Christmas look: ' + (S.xmas ? 'on' : 'off'); b.setAttribute('aria-pressed', String(!!S.xmas));
+  document.body.classList.toggle('ny', !!S.ny);
+  const n = $('btnNy'); n.textContent = '🎆 New Year look: ' + (S.ny ? 'on' : 'off'); n.setAttribute('aria-pressed', String(!!S.ny));
 }
-function toggleLook() { S.xmas = !S.xmas; save(); renderLook(); TV.changed(); }
+function toggleLook() { S.xmas = !S.xmas; if (S.xmas) S.ny = false; save(); renderLook(); TV.changed(); }
+function toggleNyLook() { S.ny = !S.ny; if (S.ny) S.xmas = false; save(); renderLook(); TV.changed(); }
 function renderTimerBtn() { const b = $('btnTimer'); b.textContent = '⏱ 30-second timer: ' + (S.timer ? 'on' : 'off'); b.setAttribute('aria-pressed', String(!!S.timer)); }
 function toggleTimer() { S.timer = !S.timer; save(); renderTimerBtn(); TV.changed(); }
 function toggleSound() { S.sound = !S.sound; save(); if (S.sound) { Sound.unlock(); Sound.ding(false); } renderSoundBtns(); }
@@ -1284,6 +1289,7 @@ function holdEnd() { clearTimeout(holdTimer); $('btnShowAnswers').classList.remo
 $('file').addEventListener('change', (e) => { if (e.target.files[0]) handleFile(e.target.files[0]); e.target.value = ''; });
 $('btnStart').addEventListener('click', startGame);
 $('btnXmas').addEventListener('click', toggleLook);
+$('btnNy').addEventListener('click', toggleNyLook);
 $('btnTimer').addEventListener('click', toggleTimer);
 document.querySelectorAll('.clk').forEach((el) => el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) (b.dataset.clk === 'pause' ? pauseClock : restartClock)(); }));
 $('btnContinue').addEventListener('click', continueGame);

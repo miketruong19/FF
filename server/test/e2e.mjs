@@ -351,8 +351,18 @@ try {
   assert.ok(await lookPad.evaluate(() => document.body.classList.contains('xmas')), 'kept after a reload');
   await lookPad.click('#btnXmas');
   await lookTv.waitForFunction(() => !document.body.classList.contains('xmas'));
+  // the New Year look works the same way, and only one look is on at a time
+  await lookPad.click('#btnNy');
+  assert.equal(await lookPad.textContent('#btnNy'), '🎆 New Year look: on');
+  assert.ok(await lookPad.evaluate(() => document.body.classList.contains('ny') && getComputedStyle(document.querySelector('.snow')).display === 'block'));
+  await lookTv.waitForFunction(() => document.body.classList.contains('ny'));
+  await lookPad.click('#btnXmas');
+  assert.ok(await lookPad.evaluate(() => document.body.classList.contains('xmas') && !document.body.classList.contains('ny')), 'Christmas on turns New Year off');
+  await lookTv.waitForFunction(() => document.body.classList.contains('xmas') && !document.body.classList.contains('ny'));
+  await lookPad.click('#btnXmas');
+  await lookTv.waitForFunction(() => !document.body.classList.contains('xmas'));
   await lookCtx.close(); await lookTvCtx.close();
-  step('the Christmas look: the Setup switch turns it on (snow included) on the iPad and the TV, a reload keeps it, and off turns both back');
+  step('the Christmas look: the Setup switch turns it on (snow included) on the iPad and the TV, a reload keeps it, and off turns both back; the New Year look does the same and the two never show together');
 
   // ---------- an old save from before the translations ----------
   // Family favorites saved on the iPad before it had Tagalog and Vietnamese: a reload fills them in

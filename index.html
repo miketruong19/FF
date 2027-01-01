@@ -400,6 +400,29 @@ body.xmas .setup-wrap h1::before, body.xmas .setup-wrap h1::after { content: "�
 body.xmas .snow { display: block; animation: snowfall 22s linear infinite; }
 @keyframes snowfall { from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; } to { background-position: 0 300px, 0 300px, 0 300px, 0 440px, 0 440px, 0 440px, 0 300px, 0 300px, 0 300px; } }
 @media (prefers-reduced-motion: reduce) { body.xmas .snow { animation: none; } }
+/* ---- New Year look: Setup → 🎆 New Year look, on by itself with the New Year set ----
+   Midnight background, violet and teal teams, dark tiles with gold edges, and falling confetti. */
+body.ny { --bg: #07060f; --panel: #14122a; --panel2: #1d1a3a; --muted: #b3aed0;
+  --a: #7c3aed; --a-dark: #4c1d95; --b: #0d9488; --b-dark: #115e59; }
+body.ny .front { background: linear-gradient(180deg, #221d45, #0b0a1a); border-color: var(--gold); }
+body.ny .front span { background: #07060f; color: var(--gold); }
+body.ny .slot.empty .front { background: #0e0c1f; border-color: #1d1a3a; }
+body.ny .b-status.fo { background: #4c1d95; }
+body.ny .teams .ta span { color: #c4b5fd; }
+body.ny .teams .tb span { color: #5eead4; }
+body.ny .setup-wrap h1::before, body.ny .setup-wrap h1::after { content: "🎆"; margin: 0 .3em; }
+body.ny .snow { display: block; opacity: .75; animation: snowfall 14s linear infinite;
+  background-image:
+    radial-gradient(circle at 20px 30px, #fbbf24 0 2px, transparent 2.8px),
+    radial-gradient(circle at 95px 85px, #f472b6 0 1.6px, transparent 2.4px),
+    radial-gradient(circle at 60px 130px, #fff 0 1.6px, transparent 2.4px),
+    radial-gradient(circle at 110px 140px, #5eead4 0 2.4px, transparent 3.2px),
+    radial-gradient(circle at 30px 190px, #fbbf24 0 1.6px, transparent 2.4px),
+    radial-gradient(circle at 180px 40px, #c4b5fd 0 2px, transparent 2.8px),
+    radial-gradient(circle at 190px 70px, #fff 0 1.2px, transparent 2.0px),
+    radial-gradient(circle at 60px 250px, #fbbf24 0 2.4px, transparent 3.2px),
+    radial-gradient(circle at 260px 210px, #f472b6 0 2px, transparent 2.8px); }
+@media (prefers-reduced-motion: reduce) { body.ny .snow { animation: none; } }
 </style>
 </head>
 <body>
@@ -462,6 +485,7 @@ body.xmas .snow { display: block; animation: snowfall 22s linear infinite; }
       <button class="btn-sound small" id="btnSound">🔊 Sound on</button>
       <button class="small" id="btnTimer" aria-pressed="true">⏱ 30-second timer: on</button>
       <button class="small" id="btnXmas" aria-pressed="false">🎄 Christmas look: off</button>
+      <button class="small" id="btnNy" aria-pressed="false">🎆 New Year look: off</button>
       <span id="startHint" class="hint" style="margin:0"></span>
     </div></div>
 
