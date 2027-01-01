@@ -173,6 +173,15 @@ body.nopf .f-zones .clk { bottom: calc(50% - 4.2vh); }
 
 /* ---- overlays ---- */
 /* The show's strike: one, two or three big red X's for about 1.5 s. */
+/* The question, big, as it's revealed: the whole TV for a few seconds. */
+#bigQ { display: none; position: fixed; inset: 0; z-index: 38; flex-direction: column; align-items: center; justify-content: center; gap: 2.4vh; padding: 6vh 8vw; text-align: center; pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(30,41,59,.97), rgba(8,12,24,.98)); box-shadow: 0 0 0 1.2vh var(--gold) inset; }
+#bigQ.on { display: flex; animation: bigq 6s ease-out forwards; }
+#bigQ .icon { font-size: 20vh; line-height: 1; animation: bigicon .7s cubic-bezier(.3,1.6,.5,1); }
+#bigQ .qn { font-size: 3.4vh; color: var(--gold); }
+#bigQ .text { width: 100%; font-size: 11vh; font-weight: 900; line-height: 1.1; text-wrap: balance; }
+@keyframes bigq { 0% { opacity: 0; transform: scale(.85); } 6% { opacity: 1; transform: none; } 92% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes bigicon { 0% { transform: scale(0) rotate(-20deg); } 100% { transform: none; } }
 #flash { display: none; position: fixed; inset: 0; z-index: 40; align-items: center; justify-content: center; gap: 4vh; pointer-events: none; background: rgba(0,0,0,.55); }
 #flash.on { display: flex; animation: strikepop 1.5s ease-out forwards; }
 #flash .x { width: 46vh; height: 46vh; border: 1.4vh solid var(--red); border-radius: 4vh; background: rgba(127,29,29,.55);
@@ -287,6 +296,7 @@ body.ny .snow { display: block; opacity: .8; animation: snowfall 14s linear infi
   <div id="champ"><img class="bg" alt=""><img class="pic" alt=""><div class="band"><div class="who fit" id="cWho"></div><div class="final fit" id="cFinal"></div></div></div>
 </section>
 
+<div id="bigQ"><div class="icon" id="bigIcon"></div><div class="qn" id="bigQn"></div><div class="text fit" id="bigText"></div></div>
 <div id="flash"></div>
 <div id="timeUp"><span>Time’s up!</span></div>
 <div id="tag"></div>
